@@ -182,7 +182,7 @@ ol.steps{text-align:left;padding-left:22px}ol.steps li{margin-bottom:8px}
   <details class="band panel" id="rulesBox">
    <summary style="cursor:pointer;font-size:22px;min-height:44px">Quy tắc của bạn</summary>
    <p class="muted" style="margin:8px 0">App dùng các quy tắc này để báo "Việc nên làm ngay". Sửa con số cho hợp với shop rồi bấm ra ngoài để lưu. App không tự làm gì khi bạn chưa bấm đồng ý.</p>
-   <div id="rules"></div>
+   <div class="note" style="margin:8px 0 4px">Khi app đang mở (kể cả để ở tab khác), cứ 10 phút app tự tải lại số liệu. Camp tin nhắn nào đã chi quá mức "chưa có tin nhắn" mà vẫn chưa ra tin nhắn, app sẽ gửi thông báo và hỏi bạn. <b>Chỉ khi bạn bấm "Tắt camp" thì camp mới bị tắt.</b> Đóng app thì app không kiểm tra được.<div class="row" style="margin-top:8px"><button class="sm" id="notiBtn" type="button">Bật thông báo trên trình duyệt</button></div></div><div id="rules"></div>
   </details>
  </section>
 </main>
@@ -223,16 +223,16 @@ function goalOf(obj,A){
 function toCamp(x){
  const ins=(x.insights&&x.insights.data&&x.insights.data[0])||{};
  const A={},V={};(ins.actions||[]).forEach(a=>A[a.action_type]=+a.value);(ins.action_values||[]).forEach(a=>V[a.action_type]=+a.value);
- const goal=goalOf(x.objective,A);
+ const dests=((x.adsets&&x.adsets.data)||[]).map(a=>a.destination_type||'');let goal=goalOf(x.objective,A);const isMsg=goal==='msg'||dests.some(d=>/MESSENG|WHATSAPP|INSTAGRAM_DIRECT|MESSAGING/.test(d));if(isMsg&&goal==='eng')goal='msg';
  let results=0;
  if(goal==='aware')results=(+ins.reach||0)/1000;
  else for(const k of ACT_KEYS[goal]){if(A[k]!=null){results=A[k];break}}
  let rev=0;for(const k of ACT_KEYS.sale){if(V[k]!=null){rev=V[k];break}}let buy=0;for(const k of ACT_KEYS.sale){if(A[k]!=null){buy=A[k];break}}
  return{id:x.id,name:x.name,obj:x.objective,on:x.status==='ACTIVE',eff:x.effective_status,goal,
   budget:x.daily_budget?(+x.daily_budget)/off(CUR):null,life:x.lifetime_budget&&+x.lifetime_budget>0,
-  spend:+ins.spend||0,imp:+ins.impressions||0,clk:+ins.inline_link_clicks||0,results,rev,buy};
+  spend:+ins.spend||0,imp:+ins.impressions||0,clk:+ins.inline_link_clicks||0,results,rev,buy,msgs:A['onsite_conversion.messaging_conversation_started_7d']||0};
 }
-const calc=c=>({cpr:c.results>0?c.spend/c.results:null,waste:c.results>0?0:c.spend,ctr:c.imp>0?c.clk/c.imp*100:null,roas:c.rev>0&&c.spend>0?c.rev/c.spend:null,aov:c.buy>0&&c.rev>0?c.rev/c.buy:null,spend:c.spend});
+const calc=c=>({cpr:c.results>0?c.spend/c.results:null,waste:c.results>0?0:c.spend,nomess:c.msgs>0?0:c.spend,ctr:c.imp>0?c.clk/c.imp*100:null,roas:c.rev>0&&c.spend>0?c.rev/c.spend:null,aov:c.buy>0&&c.rev>0?c.rev/c.buy:null,spend:c.spend});
 
 /* ---------- trạng thái ---------- */
 let cfg=LS('cfg',{});
@@ -240,7 +240,7 @@ const St={me:'',accts:[],act:LS('act',''),dp:LS('dp','last_7d'),camps:[],demo:fa
 let targets=LS('targets',{});
 let snooze=LS('snooze',{});
 let FL=LS('filter',{q:'',st:'all',goal:'',sort:'bad'});
-const METRICS={cpr:{n:'Giá mỗi kết quả',u:'tiền'},waste:{n:'Tiền đã chi mà chưa có kết quả',u:'tiền'},ctr:{n:'Tỉ lệ bấm (CTR)',u:'%'},roas:{n:'Tiền thu về / tiền quảng cáo',u:'lần'}};
+const METRICS={nomess:{n:'Tiền đã chi mà chưa có tin nhắn',u:'tiền'},cpr:{n:'Giá mỗi kết quả',u:'tiền'},waste:{n:'Tiền đã chi mà chưa có kết quả',u:'tiền'},ctr:{n:'Tỉ lệ bấm (CTR)',u:'%'},roas:{n:'Tiền thu về / tiền quảng cáo',u:'lần'}};
 const ACTS={pause:'tắt camp',up:'tăng ngân sách',down:'giảm ngân sách',note:'nhắc tôi xem lại'};
 let rules=LS('rules',[
  {id:'waste',on:true,metric:'waste',op:'gt',value:200000,action:'pause',pct:0},
@@ -253,6 +253,7 @@ let rules=LS('rules',[
 const GROUPS={nam:'Nấm',dl:'Địa Lôi'};
 let RS=LS('rulesets',null);
 if(!RS||!RS.nam||!RS.dl){RS={nam:JSON.parse(JSON.stringify(rules)),dl:JSON.parse(JSON.stringify(rules))};SS('rulesets',RS)}
+for(const g of ['nam','dl']){if(!RS[g].some(r=>r.id==='nomess'))RS[g].unshift({id:'nomess',on:true,metric:'nomess',op:'gt',value:150000,action:'pause',pct:0})}SS('rulesets',RS);
 const groupOf=c=>String(c&&c.name||'').normalize('NFC').toLowerCase().includes('nấm')?'nam':'dl';
 
 /* ---------- Facebook ---------- */
@@ -306,12 +307,12 @@ async function loadCamps(){
  const a=St.accts.find(x=>x.account_id===St.act);CUR=(a&&a.currency)||'VND';for(const k in ADS)delete ADS[k];OPEN.clear();
  setBusy(true);showErr('#mainErr','');
  try{
-  let r=await api(`/act_${St.act}/campaigns`,'get',{fields:`id,name,status,effective_status,objective,daily_budget,lifetime_budget,insights.date_preset(${St.dp}){spend,impressions,reach,inline_link_clicks,actions,action_values}`,limit:200});
+  let r=await api(`/act_${St.act}/campaigns`,'get',{fields:`id,name,status,effective_status,objective,daily_budget,lifetime_budget,adsets.limit(10){destination_type},insights.date_preset(${St.dp}){spend,impressions,reach,inline_link_clicks,actions,action_values}`,limit:200});
   let rows=r.data||[];
   while(r.paging&&r.paging.next&&rows.length<1000&&!St.demo){r=await api(r.paging.next.replace(/^https:\/\/graph\.facebook\.com\/v[\d.]+/,''));rows=rows.concat(r.data||[])}
   St.camps=rows.filter(x=>x.status==='ACTIVE'&&!['DELETED','ARCHIVED'].includes(x.effective_status)).map(toCamp);
  }catch(e){showErr('#mainErr',fbErr(e))}
- setBusy(false);render();
+ setBusy(false);render();autoCheck();
 }
 function setBusy(b){St.busy=b;$('#refresh').disabled=b;$('#refresh').textContent=b?'Đang tải…':'Tải lại'}
 function drawAcctSel(){
@@ -405,6 +406,7 @@ function reason(c,r,v,m){
  const few=c.results>0&&c.results<3?` Lưu ý: mới có ${dec(c.results,0)} ${g.r} nên số liệu chưa chắc chắn, có thể chờ thêm 1–2 ngày rồi quyết định.`:'';
  const pct=r.value?Math.round(Math.abs(v-r.value)/r.value*100):0;
  if(r.metric==='waste')return `Camp đã chi ${money(v)} nhưng chưa có ${g.r} nào, vượt mức ${money(r.value)} bạn chấp nhận. Tắt để không mất thêm tiền.`;
+ if(r.metric==='nomess')return `Camp đã chi ${money(v)} mà chưa có tin nhắn nào, vượt mức ${money(r.value)} bạn đặt. Tắt để không mất thêm tiền.`;
  if(r.metric==='cpr'&&r.op==='gt')return `Mỗi ${g.r} đang tốn ${money(v)}, đắt hơn mức ${money(r.value)} của bạn ${pct}%. Đã chi ${money(c.spend)} cho ${dec(c.results,0)} ${g.r}. Tắt để dừng chi tiền cho camp đang lỗ.`+few;
  if(r.metric==='cpr'&&r.op==='lt'){let x='';
   if(c.budget!=null&&r.action==='up'){const add=c.budget*r.pct/100;x=` Tăng ${r.pct}% là thêm ${money(add)}/ngày; nếu giá giữ nguyên sẽ có thêm khoảng ${dec(add/v,1)} ${g.r} mỗi ngày.`}
@@ -417,12 +419,31 @@ function hits(list){
  const out=[];
  for(const c of list){if(!c.on||c.goal==='aware')continue;const m=calc(c);
   for(const r of RS[groupOf(c)]){if(!r.on)continue;const v=m[r.metric];if(v==null)continue;
-   if(r.metric==='waste'&&c.results>0)continue;
+   if(r.metric==='waste'&&c.results>0)continue;if(r.metric==='nomess'&&(c.goal!=='msg'||c.msgs>0))continue;if(r.metric==='waste'&&c.goal==='msg'&&RS[groupOf(c)].some(x=>x.id==='nomess'&&x.on))continue;
    if(!(r.op==='gt'?v>r.value:v<r.value))continue;
    if(snooze[c.id+':'+r.id]===today())continue;
    out.push({c,r,why:reason(c,r,v,m)})}}
  const o={pause:0,down:1,up:2,note:3};return out.sort((a,b)=>o[a.r.action]-o[b.r.action]);
 }
+
+/* ---------- tự kiểm tra camp chưa ra tin nhắn ---------- */
+const ALERTED=new Set();let alertQ=Promise.resolve();
+function notify(t,b){try{if('Notification' in window&&Notification.permission==='granted'){const n=new Notification(t,{body:b});n.onclick=()=>{window.focus();n.close()}}}catch(e){}}
+function updNotiBtn(){const b=$('#notiBtn');if(!b)return;const p='Notification' in window?Notification.permission:'unsupported';
+ b.textContent=p==='granted'?'Đã bật thông báo trên trình duyệt':p==='denied'?'Trình duyệt đang chặn thông báo của trang này':p==='unsupported'?'Trình duyệt này không hỗ trợ thông báo':'Bật thông báo trên trình duyệt';
+ b.disabled=p!=='default'}
+function autoCheck(){
+ if(St.demo)return;
+ for(const h of hits(St.camps)){
+  if(h.r.metric!=='nomess'||ALERTED.has(h.c.id))continue;
+  ALERTED.add(h.c.id);
+  notify('Cần bạn xác nhận tắt camp',h.c.name+': '+h.why);
+  alertQ=alertQ.then(()=>{const c=St.camps.find(x=>x.id===h.c.id);return c&&c.on?setStatus(c,false,h.why):false}).catch(()=>{});
+ }
+}
+setInterval(()=>{if(!St.demo&&!St.busy&&!$('#sMain').hidden&&!$('#dlg').open)loadCamps()},10*60*1000);
+$('#notiBtn').addEventListener('click',async()=>{try{await Notification.requestPermission()}catch(e){}updNotiBtn()});
+updNotiBtn();
 
 /* ---------- vẽ ---------- */
 const FS=[['all','Tất cả'],['on','Đang bật'],['off','Đang tắt'],['bad','Nên xem gấp'],['good','Đang tốt']];
