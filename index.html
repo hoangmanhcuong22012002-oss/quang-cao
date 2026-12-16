@@ -182,7 +182,7 @@ ol.steps{text-align:left;padding-left:22px}ol.steps li{margin-bottom:8px}
   <details class="band panel" id="rulesBox">
    <summary style="cursor:pointer;font-size:22px;min-height:44px">Quy tắc của bạn</summary>
    <p class="muted" style="margin:8px 0">App dùng các quy tắc này để báo "Việc nên làm ngay". Sửa con số cho hợp với shop rồi bấm ra ngoài để lưu. App không tự làm gì khi bạn chưa bấm đồng ý.</p>
-   <div class="note" style="margin:8px 0 4px">Khi app đang mở (kể cả để ở tab khác), cứ 10 phút app tự tải lại số liệu. Camp tin nhắn nào đã chi quá mức "chưa có tin nhắn" mà vẫn chưa ra tin nhắn, app sẽ gửi thông báo và hỏi bạn. <b>Chỉ khi bạn bấm "Tắt camp" thì camp mới bị tắt.</b> Đóng app thì app không kiểm tra được.<div class="row" style="margin-top:8px"><button class="sm" id="notiBtn" type="button">Bật thông báo trên trình duyệt</button></div></div><div id="rules"></div>
+   <div class="note" style="margin:8px 0 4px">Khi app đang mở (kể cả để ở tab khác), cứ 10 phút app tự tải lại số liệu. Camp tin nhắn nào <b>đang hiện theo bộ lọc tên</b> mà đã chi quá mức "chưa có tin nhắn" mà vẫn chưa ra tin nhắn, app sẽ gửi thông báo và hỏi bạn. <b>Chỉ khi bạn bấm "Tắt camp" thì camp mới bị tắt.</b> Đóng app thì app không kiểm tra được.<div class="row" style="margin-top:8px"><button class="sm" id="notiBtn" type="button">Bật thông báo trên trình duyệt</button></div></div><div id="rules"></div>
   </details>
  </section>
 </main>
@@ -434,7 +434,7 @@ function updNotiBtn(){const b=$('#notiBtn');if(!b)return;const p='Notification' 
  b.disabled=p!=='default'}
 function autoCheck(){
  if(St.demo)return;
- for(const h of hits(St.camps)){
+ for(const h of hits(filtered())){
   if(h.r.metric!=='nomess'||ALERTED.has(h.c.id))continue;
   ALERTED.add(h.c.id);
   notify('Cần bạn xác nhận tắt camp',h.c.name+': '+h.why);
