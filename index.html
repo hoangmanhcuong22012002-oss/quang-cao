@@ -294,7 +294,7 @@ async function afterLogin(){
  show('sMain');setBusy(true);showErr('#mainErr','');
  try{
   const me=await api('/me','get',{fields:'name'});St.me=me.name||'';
-  const ac=await api('/me/adaccounts','get',{fields:'name,account_id,currency,account_status',limit:200});
+  const ac=await api('/me/adaccounts','get',{fields:'name,account_id,currency,account_status,timezone_name',limit:200});
   St.accts=(ac.data||[]);
   if(!St.accts.length){showErr('#mainErr','Tài khoản Facebook này chưa có tài khoản quảng cáo nào, hoặc bạn chưa cấp quyền cho tài khoản quảng cáo. Bấm "Thoát", đăng nhập lại và chọn tài khoản quảng cáo khi Facebook hỏi.');setBusy(false);return}
   if(!St.accts.some(a=>a.account_id===St.act))St.act=St.accts[0].account_id;
@@ -445,6 +445,24 @@ setInterval(()=>{if(!St.demo&&!St.busy&&!$('#sMain').hidden&&!$('#dlg').open)loa
 $('#notiBtn').addEventListener('click',async()=>{try{await Notification.requestPermission()}catch(e){}updNotiBtn()});
 updNotiBtn();
 
+/* ---------- ngày hiển thị ---------- */
+const DPN={today:'Hôm nay',yesterday:'Hôm qua',last_7d:'7 ngày qua',last_30d:'30 ngày qua',maximum:'Từ trước tới nay'};
+const acctTz=()=>{const a=St.accts.find(x=>x.account_id===St.act);return a&&a.timezone_name||undefined};
+function tzToday(){let p;try{p=new Intl.DateTimeFormat('en-CA',{timeZone:acctTz(),year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}catch(e){p=new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
+ const [y,m,d]=p.split('-').map(Number);return new Date(Date.UTC(y,m-1,d))}
+const fd=(d,yr)=>String(d.getUTCDate()).padStart(2,'0')+'/'+String(d.getUTCMonth()+1).padStart(2,'0')+(yr?'/'+d.getUTCFullYear():'');
+const addD=(d,n)=>new Date(d.getTime()+n*864e5);
+function dpRange(k){const t=tzToday();
+ if(k==='today')return fd(t,1);
+ if(k==='yesterday')return fd(addD(t,-1),1);
+ if(k==='last_7d')return fd(addD(t,-7))+' – '+fd(addD(t,-1),1);
+ if(k==='last_30d')return fd(addD(t,-30))+' – '+fd(addD(t,-1),1);
+ return 'toàn bộ thời gian'}
+function tzOff(tz){try{return new Intl.DateTimeFormat('en-US',{timeZone:tz,timeZoneName:'shortOffset'}).formatToParts(new Date()).find(p=>p.type==='timeZoneName').value}catch(e){return ''}}
+function tzNote(){const tz=acctTz();if(!tz)return '';const o=tzOff(tz),me=tzOff(undefined);return o&&o!==me?' · theo giờ '+o:''}
+function drawDp(){for(const o of $('#dp').options)o.textContent=DPN[o.value]+' ('+dpRange(o.value)+')';
+ const tz=acctTz();$('#dp').title=tz?'Ngày tính theo giờ của tài khoản quảng cáo ('+tzOff(tz)+')':''}
+
 /* ---------- vẽ ---------- */
 const FS=[['all','Tất cả'],['on','Đang bật'],['off','Đang tắt'],['bad','Nên xem gấp'],['good','Đang tốt']];
 const stOf=c=>{const k=health(c)[0];return{all:true,on:c.on,off:!c.on,bad:k==='p-bad',good:k==='p-good'}};
@@ -458,13 +476,13 @@ function filtered(){
  const by={bad:(a,b)=>rank[health(a)[0]]-rank[health(b)[0]]||b.spend-a.spend,spend:(a,b)=>b.spend-a.spend,cpr:(a,b)=>(calc(b).cpr??-1)-(calc(a).cpr??-1),res:(a,b)=>b.results-a.results,name:(a,b)=>a.name.localeCompare(b.name,'vi')};
  return St.camps.filter(c=>picked(c)&&(!q||c.name.toLowerCase().includes(q))&&(!FL.goal||c.goal===FL.goal)&&stOf(c)[FL.st]).sort(by[FL.sort]||by.bad);
 }
-function render(){
+function render(){drawDp();
  const list=filtered(),all=St.camps,cs=list,on=cs.filter(c=>c.on);
  const narrowed=cs.length!==all.length;
  const spend=cs.reduce((a,c)=>a+c.spend,0),rev=cs.reduce((a,c)=>a+c.rev,0);
  const res=cs.filter(c=>c.goal!=='aware').reduce((a,c)=>a+c.results,0);
  const a=St.accts.find(x=>x.account_id===St.act);
- $('#sumLine').textContent=(St.me?St.me+' · ':'')+(a?a.name:'')+' · '+$('#dp').selectedOptions[0].textContent;
+ $('#sumLine').textContent=(St.me?St.me+' · ':'')+(a?a.name:'')+' · '+$('#dp').selectedOptions[0].textContent+tzNote();
  if(narrowed){const sp=document.createElement('span');sp.className='scope';sp.textContent='Chỉ tính '+cs.length+'/'+all.length+' camp đã lọc';$('#sumLine').appendChild(sp)}
  $('#sumSpend').textContent=short(spend);
  $('#sumRes').textContent=Math.round(res).toLocaleString('vi-VN');
