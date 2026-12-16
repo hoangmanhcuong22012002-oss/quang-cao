@@ -46,7 +46,7 @@ main{max-width:1240px;margin:0 auto;padding:20px max(4vw,16px) 60px}
 .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px}
 @media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
 .big{font-size:clamp(44px,9vw,72px);font-weight:300;line-height:1;letter-spacing:-.02em}
-.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-top:18px}
 .kpis div{border-top:1px solid var(--line);padding-top:10px}
 .kpis span{display:block;color:var(--muted);font-size:14px}
 .kpis strong{font-size:clamp(19px,4vw,24px)}
@@ -154,7 +154,7 @@ ol.steps{text-align:left;padding-left:22px}ol.steps li{margin-bottom:8px}
     <div class="kpis">
      <div><span>Kết quả</span><strong id="sumRes">–</strong></div>
      <div><span>Đang chạy</span><strong id="sumOn">–</strong></div>
-     <div><span>Thu về / chi</span><strong id="sumRoas">–</strong></div>
+     <div><span>Thu về / chi</span><strong id="sumRoas">–</strong></div><div><span>Giá trị TB mỗi lượt mua</span><strong id="sumAov">–</strong></div>
     </div>
    </div>
    <div class="panel todo"><h2>Việc nên làm ngay</h2><div id="todo"></div></div>
@@ -226,12 +226,12 @@ function toCamp(x){
  let results=0;
  if(goal==='aware')results=(+ins.reach||0)/1000;
  else for(const k of ACT_KEYS[goal]){if(A[k]!=null){results=A[k];break}}
- let rev=0;for(const k of ACT_KEYS.sale){if(V[k]!=null){rev=V[k];break}}
+ let rev=0;for(const k of ACT_KEYS.sale){if(V[k]!=null){rev=V[k];break}}let buy=0;for(const k of ACT_KEYS.sale){if(A[k]!=null){buy=A[k];break}}
  return{id:x.id,name:x.name,obj:x.objective,on:x.status==='ACTIVE',eff:x.effective_status,goal,
   budget:x.daily_budget?(+x.daily_budget)/off(CUR):null,life:x.lifetime_budget&&+x.lifetime_budget>0,
-  spend:+ins.spend||0,imp:+ins.impressions||0,clk:+ins.inline_link_clicks||0,results,rev};
+  spend:+ins.spend||0,imp:+ins.impressions||0,clk:+ins.inline_link_clicks||0,results,rev,buy};
 }
-const calc=c=>({cpr:c.results>0?c.spend/c.results:null,waste:c.results>0?0:c.spend,ctr:c.imp>0?c.clk/c.imp*100:null,roas:c.rev>0&&c.spend>0?c.rev/c.spend:null,spend:c.spend});
+const calc=c=>({cpr:c.results>0?c.spend/c.results:null,waste:c.results>0?0:c.spend,ctr:c.imp>0?c.clk/c.imp*100:null,roas:c.rev>0&&c.spend>0?c.rev/c.spend:null,aov:c.buy>0&&c.rev>0?c.rev/c.buy:null,spend:c.spend});
 
 /* ---------- trạng thái ---------- */
 let cfg=LS('cfg',{});
@@ -374,7 +374,7 @@ function adsHtml(cid){
  if(!L.length)return '<p class="muted">Không có nhóm quảng cáo nào đang bật.</p>';
  return [...L].sort((a,b)=>b.spend-a.spend).map(s=>{const m=calc(s),g=GOALS[s.goal];
   return `<div class="adset"><h4><span>${esc(s.name)}</span><button class="sw" role="switch" aria-checked="${s.on}" aria-label="Bật hoặc tắt nhóm ${esc(s.name)}" data-stog="${esc(s.id)}" data-cid="${esc(cid)}"></button></h4>
-  <div class="mets"><div><span>Đã chi</span><b>${esc(short(s.spend))}</b></div><div><span>${s.goal==='aware'?'Nghìn người thấy':'Kết quả'}</span><b>${esc(dec(s.results,s.goal==='aware'?1:0))}</b></div><div><span>Giá mỗi ${esc(g.r)}</span><b>${esc(short(m.cpr))}</b></div></div>
+  <div class="mets"><div><span>Đã chi</span><b>${esc(short(s.spend))}</b></div><div><span>${s.goal==='aware'?'Nghìn người thấy':'Kết quả'}</span><b>${esc(dec(s.results,s.goal==='aware'?1:0))}</b></div><div><span>Giá mỗi ${esc(g.r)}</span><b>${esc(short(m.cpr))}</b></div>${s.buy>0||s.rev>0?`<div><span>Lượt mua</span><b>${esc(dec(s.buy,0))}</b></div><div><span>Giá trị TB / lượt mua</span><b>${esc(short(m.aov))}</b></div>`:''}</div>
   ${s.budget!=null?`<div class="budget"><button data-sbud="${esc(s.id)}" data-cid="${esc(cid)}" data-f="0.8" aria-label="Giảm 20%">−20%</button><b>${esc(money(s.budget))}/ngày</b><button data-sbud="${esc(s.id)}" data-cid="${esc(cid)}" data-f="1.2" aria-label="Tăng 20%">+20%</button></div>`:`<p class="muted" style="font-size:14px">${s.life?'Ngân sách trọn đời':'Ngân sách đặt ở chiến dịch'}</p>`}
   </div>`}).join('');
 }
@@ -442,7 +442,7 @@ function render(){
  $('#sumSpend').textContent=short(spend);
  $('#sumRes').textContent=Math.round(res).toLocaleString('vi-VN');
  $('#sumOn').textContent=on.length+' / '+cs.length+' camp';
- $('#sumRoas').textContent=rev?dec(rev/spend,1)+' lần':'–';
+ $('#sumRoas').textContent=rev?dec(rev/spend,1)+' lần':'–';const buyAll=cs.reduce((a,c)=>a+c.buy,0);$('#sumAov').textContent=buyAll>0&&rev>0?short(rev/buyAll):'–';
  const H=hits(cs);$('#todo')._h=H;
  $('#todo').innerHTML=H.length?`<ul>${H.map((h,i)=>{const act=h.r.action,lbl=act==='note'?'Xem lại':act==='pause'?'Tắt camp':(act==='up'?'Tăng':'Giảm')+' ngân sách '+h.r.pct+'%';
   return `<li class="k-${act}"><b>${esc(lbl)}: ${esc(h.c.name)}</b><p class="why"><b>Lý do:</b> ${esc(h.why)}</p><div class="row">${act==='note'?'':`<button class="sm ${act==='pause'?'bad':act==='up'?'grn':'pri'}" data-do="${i}">${esc(lbl)} ngay</button>`}<button class="sm ghost" data-snz="${i}">Để mai xem</button></div></li>`}).join('')}</ul>`
@@ -465,7 +465,7 @@ function render(){
    <div><span>Giá mỗi ${esc(g.r)}</span><b>${esc(short(m.cpr))}</b></div>
    <div><span>Tỉ lệ bấm</span><b>${m.ctr!=null?esc(dec(m.ctr,2))+'%':'–'}</b></div>
    <div><span>Hiển thị</span><b>${esc(c.imp.toLocaleString('vi-VN'))}</b></div>
-   <div><span>Thu về / chi</span><b>${m.roas!=null?esc(dec(m.roas,1))+' lần':'–'}</b></div>
+   <div><span>Thu về / chi</span><b>${m.roas!=null?esc(dec(m.roas,1))+' lần':'–'}</b></div>${c.buy>0||c.rev>0?`<div><span>Lượt mua</span><b>${esc(dec(c.buy,0))}</b></div><div><span>Giá trị TB / lượt mua</span><b>${esc(short(m.aov))}</b></div>`:''}
   </div>
   ${c.budget!=null?`<div class="budget"><button data-bud="${esc(c.id)}" data-f="0.8" aria-label="Giảm 20%">−20%</button><b>${esc(money(c.budget))}/ngày</b><button data-bud="${esc(c.id)}" data-f="1.2" aria-label="Tăng 20%"${H.some(h=>h.c.id===c.id&&h.r.action==='up')?' class="grn"':''}>+20%</button></div>`:`<p class="muted" style="font-size:14px">${c.life?'Ngân sách trọn đời':'Ngân sách đặt ở nhóm quảng cáo'}</p>`}
   ${c.goal==='aware'?'':`<label class="tgt">Giá chấp nhận mỗi ${esc(g.r)}<input inputmode="numeric" data-tgt="${esc(c.id)}" value="${targets[c.id]?esc(Number(targets[c.id]).toLocaleString('vi-VN')):''}" placeholder="Ví dụ 40.000"></label>`}
