@@ -94,6 +94,7 @@ ol.steps{text-align:left;padding-left:22px}ol.steps li{margin-bottom:8px}
 .cwhy{margin-top:10px;padding:8px 10px;border-radius:10px;background:#082038;font-size:14px;color:var(--muted);border-left:4px solid var(--amber)}
 .cwhy.k-pause{border-left-color:var(--pink)}.cwhy.k-up{border-left-color:#2ecc71}
 .cwhy b,.todo .why b{color:var(--ink)}
+.rgh{font-size:19px;margin:20px 0 4px;padding-top:12px;border-top:1px solid var(--line)}
 [hidden]{display:none!important}
 .pick summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .picklist{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px;margin-top:10px;max-height:340px;overflow:auto}
@@ -248,6 +249,11 @@ let rules=LS('rules',[
  {id:'ctr',on:true,metric:'ctr',op:'lt',value:0.8,action:'note',pct:0},
  {id:'roas',on:false,metric:'roas',op:'gt',value:3,action:'up',pct:20}
 ]);
+
+const GROUPS={nam:'Nấm',dl:'Địa Lôi'};
+let RS=LS('rulesets',null);
+if(!RS||!RS.nam||!RS.dl){RS={nam:JSON.parse(JSON.stringify(rules)),dl:JSON.parse(JSON.stringify(rules))};SS('rulesets',RS)}
+const groupOf=c=>String(c&&c.name||'').normalize('NFC').toLowerCase().includes('nấm')?'nam':'dl';
 
 /* ---------- Facebook ---------- */
 function api(path,method='get',params={}){
@@ -410,7 +416,7 @@ function reason(c,r,v,m){
 function hits(list){
  const out=[];
  for(const c of list){if(!c.on||c.goal==='aware')continue;const m=calc(c);
-  for(const r of rules){if(!r.on)continue;const v=m[r.metric];if(v==null)continue;
+  for(const r of RS[groupOf(c)]){if(!r.on)continue;const v=m[r.metric];if(v==null)continue;
    if(r.metric==='waste'&&c.results>0)continue;
    if(!(r.op==='gt'?v>r.value:v<r.value))continue;
    if(snooze[c.id+':'+r.id]===today())continue;
@@ -458,7 +464,7 @@ function render(){
  $('#cards').innerHTML=list.length?list.map(c=>{const m=calc(c),[k,t]=health(c),g=GOALS[c.goal];
   return `<div class="panel card">
   <h3><span>${esc(c.name)}</span><button class="sw" role="switch" aria-checked="${c.on}" aria-label="Bật hoặc tắt ${esc(c.name)}" data-tog="${esc(c.id)}"></button></h3>
-  <p style="margin-top:6px"><span class="pill ${k}">${esc(t)}</span> <span class="muted" style="font-size:14px">${esc(g.n)}</span></p>${H.filter(h=>h.c.id===c.id&&h.r.action!=='note').map(h=>`<p class="cwhy k-${h.r.action}"><b>${h.r.action==='pause'?'Nên tắt':h.r.action==='up'?'Nên tăng ngân sách':'Nên giảm ngân sách'}:</b> ${esc(h.why)}</p>`).join('')}
+  <p style="margin-top:6px"><span class="pill ${k}">${esc(t)}</span> <span class="muted" style="font-size:14px">${esc(g.n)} · Quy tắc ${GROUPS[groupOf(c)]}</span></p>${H.filter(h=>h.c.id===c.id&&h.r.action!=='note').map(h=>`<p class="cwhy k-${h.r.action}"><b>${h.r.action==='pause'?'Nên tắt':h.r.action==='up'?'Nên tăng ngân sách':'Nên giảm ngân sách'}:</b> ${esc(h.why)}</p>`).join('')}
   <div class="mets">
    <div><span>Đã chi</span><b>${esc(short(c.spend))}</b></div>
    <div><span>${c.goal==='aware'?'Nghìn người thấy':'Kết quả'}</span><b>${esc(dec(c.results,c.goal==='aware'?1:0))}</b></div>
@@ -473,7 +479,7 @@ function render(){
  </div>`}).join(''):`<p class="muted">${all.length?'Không có camp nào khớp bộ lọc. Bấm "Bỏ lọc" để xem tất cả.':''}</p>`;
  // quy tắc
  if(!document.activeElement||!document.activeElement.dataset||!document.activeElement.dataset.rval)
- $('#rules').innerHTML=rules.map(r=>`<div class="rule"><button class="sw" role="switch" aria-checked="${r.on}" aria-label="Bật hoặc tắt quy tắc" data-rtog="${r.id}"></button><p>${esc(ruleText(r))}</p><input inputmode="decimal" aria-label="Mức của quy tắc" data-rval="${r.id}" value="${esc(String(r.value))}"><span class="muted">${METRICS[r.metric].u==='tiền'?CUR:METRICS[r.metric].u}</span></div>`).join('');
+ $('#rules').innerHTML=Object.keys(GROUPS).map(g=>`<h3 class="rgh">Quy tắc ${GROUPS[g]} <span class="muted" style="font-size:14px;font-weight:400">(${St.camps.filter(c=>groupOf(c)===g).length} camp)</span></h3>`+RS[g].map(r=>`<div class="rule"><button class="sw" role="switch" aria-checked="${r.on}" aria-label="Bật hoặc tắt quy tắc" data-rtog="${r.id}" data-g="${g}"></button><p>${esc(ruleText(r))}</p><input inputmode="decimal" aria-label="Mức của quy tắc" data-rval="${r.id}" data-g="${g}" value="${esc(String(r.value))}"><span class="muted">${METRICS[r.metric].u==='tiền'?CUR:METRICS[r.metric].u}</span></div>`).join('')).join('');
 }
 $('#fGoal').innerHTML='<option value="">Tất cả mục tiêu</option>'+Object.entries(GOALS).map(([k,g])=>`<option value="${k}">${g.n}</option>`).join('');
 $('#fQ').value=FL.q;$('#fGoal').value=FL.goal;$('#fSort').value=FL.sort;
@@ -500,12 +506,12 @@ document.addEventListener('click',async e=>{
   if(h.r.action==='pause')await setStatus(h.c,false,h.why);
   else await setBudget(h.c,h.r.action==='up'?1+h.r.pct/100:1-h.r.pct/100,h.why);
   b.disabled=false;return}
- if(d.rtog){const r=rules.find(x=>x.id===d.rtog);r.on=!r.on;SS('rules',rules);render();return}
+ if(d.rtog){const r=RS[d.g].find(x=>x.id===d.rtog);r.on=!r.on;SS('rulesets',RS);render();return}
 });
 document.addEventListener('change',e=>{const d=e.target.dataset;
  if(d.pick){const ids=[...document.querySelectorAll('#pickList input:checked')].map(x=>x.dataset.pick);setPick(ids);return}
  if(d.tgt){const v=parseInt(e.target.value.replace(/\D/g,''),10);if(v>0)targets[d.tgt]=v;else delete targets[d.tgt];SS('targets',targets);render();toast('Đã lưu mức giá')}
- if(d.rval){const r=rules.find(x=>x.id===d.rval);const v=parseFloat(e.target.value.replace(/\s/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));if(isFinite(v)){r.value=v;SS('rules',rules);e.target.blur();render();toast('Đã lưu quy tắc')}}
+ if(d.rval){const r=RS[d.g].find(x=>x.id===d.rval);const v=parseFloat(e.target.value.replace(/\s/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));if(isFinite(v)){r.value=v;SS('rulesets',RS);e.target.blur();render();toast('Đã lưu quy tắc')}}
 });
 
 /* ---------- số liệu mẫu ---------- */
