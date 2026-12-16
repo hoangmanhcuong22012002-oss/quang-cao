@@ -85,6 +85,11 @@ dialog::backdrop{background:rgba(2,10,20,.7)}
 .demo{background:var(--amber);color:#2b1d00;padding:10px max(4vw,16px);font-weight:600;display:none}
 ol.steps{text-align:left;padding-left:22px}ol.steps li{margin-bottom:8px}
 .err{background:#3a0f22;border:1px solid var(--pink);border-radius:14px;padding:12px 14px;margin-top:14px}
+.ads{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
+.ads summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
+.adset{background:#082038;border-radius:12px;padding:10px;margin-top:8px}
+.adset h4{margin:0;font-size:15px;display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.adset .mets{margin:8px 0}
 [hidden]{display:none!important}
 .pick summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .picklist{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px;margin-top:10px;max-height:340px;overflow:auto}
@@ -218,7 +223,7 @@ function toCamp(x){
  if(goal==='aware')results=(+ins.reach||0)/1000;
  else for(const k of ACT_KEYS[goal]){if(A[k]!=null){results=A[k];break}}
  let rev=0;for(const k of ACT_KEYS.sale){if(V[k]!=null){rev=V[k];break}}
- return{id:x.id,name:x.name,on:x.status==='ACTIVE',eff:x.effective_status,goal,
+ return{id:x.id,name:x.name,obj:x.objective,on:x.status==='ACTIVE',eff:x.effective_status,goal,
   budget:x.daily_budget?(+x.daily_budget)/off(CUR):null,life:x.lifetime_budget&&+x.lifetime_budget>0,
   spend:+ins.spend||0,imp:+ins.impressions||0,clk:+ins.inline_link_clicks||0,results,rev};
 }
@@ -288,7 +293,7 @@ async function afterLogin(){
  setBusy(false);
 }
 async function loadCamps(){
- const a=St.accts.find(x=>x.account_id===St.act);CUR=(a&&a.currency)||'VND';
+ const a=St.accts.find(x=>x.account_id===St.act);CUR=(a&&a.currency)||'VND';for(const k in ADS)delete ADS[k];OPEN.clear();
  setBusy(true);showErr('#mainErr','');
  try{
   let r=await api(`/act_${St.act}/campaigns`,'get',{fields:`id,name,status,effective_status,objective,daily_budget,lifetime_budget,insights.date_preset(${St.dp}){spend,impressions,reach,inline_link_clicks,actions,action_values}`,limit:200});
@@ -347,6 +352,30 @@ async function setBudget(c,f){
  try{await api('/'+c.id,'post',{daily_budget:String(Math.round(nb*off(CUR)))});toast('Đã đổi ngân sách trên Facebook: '+money(nb)+'/ngày');await loadCamps();return true}
  catch(e){toast(fbErr(e));return false}
 }
+
+/* ---------- nhóm quảng cáo ---------- */
+const ADS={},OPEN=new Set(),LOADING=new Set();
+async function loadAds(cid){
+ const c=St.camps.find(x=>x.id===cid);if(!c||LOADING.has(cid))return;
+ LOADING.add(cid);
+ try{
+  let r=await api('/'+cid+'/adsets','get',{fields:`id,name,status,effective_status,daily_budget,lifetime_budget,insights.date_preset(${St.dp}){spend,impressions,reach,inline_link_clicks,actions,action_values}`,limit:200});
+  ADS[cid]=(r.data||[]).filter(x=>x.status==='ACTIVE'&&!['DELETED','ARCHIVED'].includes(x.effective_status)).map(x=>toCamp({...x,objective:c.obj}));
+ }catch(e){ADS[cid]={err:fbErr(e)}}
+ LOADING.delete(cid);render();
+}
+function adsHtml(cid){
+ const L=ADS[cid];
+ if(L.err)return `<p class="muted">${esc(L.err)}</p>`;
+ if(!L.length)return '<p class="muted">Không có nhóm quảng cáo nào đang bật.</p>';
+ return [...L].sort((a,b)=>b.spend-a.spend).map(s=>{const m=calc(s),g=GOALS[s.goal];
+  return `<div class="adset"><h4><span>${esc(s.name)}</span><button class="sw" role="switch" aria-checked="${s.on}" aria-label="Bật hoặc tắt nhóm ${esc(s.name)}" data-stog="${esc(s.id)}" data-cid="${esc(cid)}"></button></h4>
+  <div class="mets"><div><span>Đã chi</span><b>${esc(short(s.spend))}</b></div><div><span>${s.goal==='aware'?'Nghìn người thấy':'Kết quả'}</span><b>${esc(dec(s.results,s.goal==='aware'?1:0))}</b></div><div><span>Giá mỗi ${esc(g.r)}</span><b>${esc(short(m.cpr))}</b></div></div>
+  ${s.budget!=null?`<div class="budget"><button data-sbud="${esc(s.id)}" data-cid="${esc(cid)}" data-f="0.8" aria-label="Giảm 20%">−20%</button><b>${esc(money(s.budget))}/ngày</b><button data-sbud="${esc(s.id)}" data-cid="${esc(cid)}" data-f="1.2" aria-label="Tăng 20%">+20%</button></div>`:`<p class="muted" style="font-size:14px">${s.life?'Ngân sách trọn đời':'Ngân sách đặt ở chiến dịch'}</p>`}
+  </div>`}).join('');
+}
+document.addEventListener('toggle',e=>{const el=e.target;if(!el.dataset||!el.dataset.ads)return;const id=el.dataset.ads;
+ if(el.open){OPEN.add(id);if(!ADS[id])loadAds(id)}else OPEN.delete(id)},true);
 
 /* ---------- đánh giá ---------- */
 function health(c){
@@ -423,6 +452,7 @@ function render(){
   </div>
   ${c.budget!=null?`<div class="budget"><button data-bud="${esc(c.id)}" data-f="0.8" aria-label="Giảm 20%">−20%</button><b>${esc(money(c.budget))}/ngày</b><button data-bud="${esc(c.id)}" data-f="1.2" aria-label="Tăng 20%"${H.some(h=>h.c.id===c.id&&h.r.action==='up')?' class="grn"':''}>+20%</button></div>`:`<p class="muted" style="font-size:14px">${c.life?'Ngân sách trọn đời':'Ngân sách đặt ở nhóm quảng cáo'}</p>`}
   ${c.goal==='aware'?'':`<label class="tgt">Giá chấp nhận mỗi ${esc(g.r)}<input inputmode="numeric" data-tgt="${esc(c.id)}" value="${targets[c.id]?esc(Number(targets[c.id]).toLocaleString('vi-VN')):''}" placeholder="Ví dụ 40.000"></label>`}
+  <details class="ads" data-ads="${esc(c.id)}"${OPEN.has(c.id)?' open':''}><summary>Nhóm quảng cáo đang bật${Array.isArray(ADS[c.id])?' ('+ADS[c.id].length+')':''}</summary><div>${ADS[c.id]?adsHtml(c.id):'<p class="muted">Đang tải…</p>'}</div></details>
  </div>`}).join(''):`<p class="muted">${all.length?'Không có camp nào khớp bộ lọc. Bấm "Bỏ lọc" để xem tất cả.':''}</p>`;
  // quy tắc
  if(!document.activeElement||!document.activeElement.dataset||!document.activeElement.dataset.rval)
@@ -443,6 +473,8 @@ document.addEventListener('click',async e=>{
  if(d.fst)return setF({st:d.fst});
  if(d.pickall!=null)return setPick(St.camps.map(c=>c.id));
  if(d.picknone!=null){const ps={...(FL.picks||{})};ps[St.act]=['__none'];return setF({picks:ps})}
+ if(d.stog){const s=(ADS[d.cid]||[]).find(x=>x.id===d.stog);if(!s||!s.id)return;b.disabled=true;if(await setStatus(s,!s.on)){delete ADS[d.cid];loadAds(d.cid)}b.disabled=false;return}
+ if(d.sbud){const s=(ADS[d.cid]||[]).find(x=>x.id===d.sbud);if(!s)return;b.disabled=true;if(await setBudget(s,+d.f)){delete ADS[d.cid];loadAds(d.cid)}b.disabled=false;return}
  if(d.tog){const c=camp(d.tog);b.disabled=true;await setStatus(c,!c.on);b.disabled=false;return}
  if(d.bud){b.disabled=true;await setBudget(camp(d.bud),+d.f);b.disabled=false;return}
  if(d.do!=null||d.snz!=null){const h=$('#todo')._h[+(d.do??d.snz)];if(!h)return;
