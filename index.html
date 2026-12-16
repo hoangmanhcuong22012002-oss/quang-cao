@@ -23,6 +23,7 @@ button:disabled{opacity:.55;cursor:wait}
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
 .pri{background:var(--sky);color:#06213b;border-color:var(--sky)}
 .bad{background:var(--pink);color:#2a0612;border-color:var(--pink)}
+.grn{background:#2ecc71;color:#06210f;border-color:#2ecc71}
 .ghost{background:none}
 .sm{min-height:40px;padding:6px 12px;font-size:15px}
 input,select{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:#082038;padding:10px 12px}
@@ -51,7 +52,7 @@ main{max-width:1240px;margin:0 auto;padding:20px max(4vw,16px) 60px}
 .kpis strong{font-size:clamp(19px,4vw,24px)}
 .todo ul{padding:0;margin:12px 0 0}
 .todo li{list-style:none;border-radius:14px;padding:14px;margin-bottom:10px;background:var(--panel2);border-left:6px solid var(--amber)}
-.todo li.k-pause{border-left-color:var(--pink)}.todo li.k-up{border-left-color:var(--sky)}
+.todo li.k-pause{border-left-color:var(--pink)}.todo li.k-up{border-left-color:#2ecc71}
 .todo .why{color:var(--muted);font-size:15px;margin:4px 0 10px}
 .filters{display:grid;gap:12px}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
@@ -85,6 +86,12 @@ dialog::backdrop{background:rgba(2,10,20,.7)}
 ol.steps{text-align:left;padding-left:22px}ol.steps li{margin-bottom:8px}
 .err{background:#3a0f22;border:1px solid var(--pink);border-radius:14px;padding:12px 14px;margin-top:14px}
 [hidden]{display:none!important}
+.pick summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.picklist{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px;margin-top:10px;max-height:340px;overflow:auto}
+.picklist label{display:flex;gap:10px;align-items:center;font-weight:400;background:#082038;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0;cursor:pointer;min-height:44px}
+.picklist input{width:22px;height:22px;min-height:22px;flex:none}
+.picklist label:has(input:checked){border-color:var(--sky)}
+.scope{display:inline-block;background:var(--amber);color:#2b1d00;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:700;margin-left:6px}
 </style>
 </head>
 <body>
@@ -96,6 +103,7 @@ ol.steps{text-align:left;padding-left:22px}ol.steps li{margin-bottom:8px}
   <option value="today">Hôm nay</option><option value="yesterday">Hôm qua</option><option value="last_7d">7 ngày qua</option><option value="last_30d">30 ngày qua</option><option value="maximum">Từ trước tới nay</option>
  </select>
  <button class="sm" id="refresh" hidden>Tải lại</button>
+ <button class="sm" id="addAcct" hidden>+ Thêm tài khoản quảng cáo</button>
  <button class="sm ghost" id="logout" hidden>Thoát</button>
 </header>
 
@@ -151,6 +159,12 @@ ol.steps{text-align:left;padding-left:22px}ol.steps li{margin-bottom:8px}
     <div><label for="fGoal">Mục tiêu</label><select id="fGoal"></select></div>
     <div><label for="fSort">Sắp xếp</label><select id="fSort"><option value="bad">Đáng lo nhất lên đầu</option><option value="spend">Chi nhiều nhất</option><option value="cpr">Giá mỗi kết quả cao nhất</option><option value="res">Nhiều kết quả nhất</option><option value="name">Tên A → Z</option></select></div>
    </div>
+   <details id="pickBox" class="pick">
+    <summary>Chọn riêng từng camp theo tên <span class="muted" id="pickN"></span></summary>
+    <p class="muted" style="font-size:14px;margin:8px 0">Tích những camp muốn xem. Số tổng và "Việc nên làm ngay" ở trên chỉ tính cho các camp được chọn.</p>
+    <div class="row"><button class="sm" data-pickall>Chọn tất cả</button><button class="sm ghost" data-picknone>Bỏ chọn hết</button></div>
+    <div id="pickList" class="picklist"></div>
+   </details>
    <div class="row" style="justify-content:space-between"><p class="muted" id="fCount"></p><button class="sm ghost" id="fReset">Bỏ lọc</button></div>
   </div>
   <div class="cards band" id="cards"></div>
@@ -268,6 +282,7 @@ async function afterLogin(){
   St.accts=(ac.data||[]);
   if(!St.accts.length){showErr('#mainErr','Tài khoản Facebook này chưa có tài khoản quảng cáo nào, hoặc bạn chưa cấp quyền cho tài khoản quảng cáo. Bấm "Thoát", đăng nhập lại và chọn tài khoản quảng cáo khi Facebook hỏi.');setBusy(false);return}
   if(!St.accts.some(a=>a.account_id===St.act))St.act=St.accts[0].account_id;
+  St.accts.sort((a,b)=>String(a.name).localeCompare(String(b.name),'vi'));
   drawAcctSel();await loadCamps();
  }catch(e){showErr('#mainErr',fbErr(e))}
  setBusy(false);
@@ -279,7 +294,7 @@ async function loadCamps(){
   let r=await api(`/act_${St.act}/campaigns`,'get',{fields:`id,name,status,effective_status,objective,daily_budget,lifetime_budget,insights.date_preset(${St.dp}){spend,impressions,reach,inline_link_clicks,actions,action_values}`,limit:200});
   let rows=r.data||[];
   while(r.paging&&r.paging.next&&rows.length<1000&&!St.demo){r=await api(r.paging.next.replace(/^https:\/\/graph\.facebook\.com\/v[\d.]+/,''));rows=rows.concat(r.data||[])}
-  St.camps=rows.filter(x=>!['DELETED','ARCHIVED'].includes(x.effective_status)).map(toCamp);
+  St.camps=rows.filter(x=>x.status==='ACTIVE'&&!['DELETED','ARCHIVED'].includes(x.effective_status)).map(toCamp);
  }catch(e){showErr('#mainErr',fbErr(e))}
  setBusy(false);render();
 }
@@ -293,6 +308,14 @@ $('#acct').addEventListener('change',e=>{St.act=e.target.value;SS('act',St.act);
 $('#dp').value=St.dp;
 $('#dp').addEventListener('change',e=>{St.dp=e.target.value;SS('dp',St.dp);loadCamps()});
 $('#refresh').addEventListener('click',()=>loadCamps());
+$('#addAcct').addEventListener('click',()=>{
+ if(St.demo){toast('Đang xem thử. Hãy đăng nhập thật để thêm tài khoản.');return}
+ if(!window.FB){toast('Đang tải công cụ của Facebook, thử lại sau vài giây');return}
+ const before=St.accts.length;
+ FB.login(async r=>{if(!r||r.status!=='connected'){toast('Chưa thêm được. Thử lại và tích chọn tài khoản muốn thêm.');return}
+  await afterLogin();const n=St.accts.length-before;toast(n>0?'Đã thêm '+n+' tài khoản quảng cáo':'Không có tài khoản mới. Kiểm tra bạn đã có quyền trên tài khoản đó chưa.')},
+  cfg.cfgId?{config_id:cfg.cfgId,auth_type:'rerequest'}:{scope:SCOPES,auth_type:'rerequest',return_scopes:true});
+});
 $('#logout').addEventListener('click',()=>{
  if(St.demo){St.demo=false;$('#demoBar').style.display='none';start();return}
  if(window.FB)FB.logout(()=>{St.camps=[];show('sLogin')});else show('sLogin');
@@ -338,9 +361,9 @@ function health(c){
 }
 const fmtM=(k,v)=>METRICS[k].u==='tiền'?money(v):dec(v,2)+' '+METRICS[k].u;
 function ruleText(r){const a=r.action==='up'||r.action==='down'?`${ACTS[r.action]} ${r.pct}%`:ACTS[r.action];return `Nếu ${METRICS[r.metric].n.toLowerCase()} ${r.op==='gt'?'cao hơn':'thấp hơn'} mức này thì ${a}`}
-function hits(){
+function hits(list){
  const out=[];
- for(const c of St.camps){if(!c.on||c.goal==='aware')continue;const m=calc(c);
+ for(const c of list){if(!c.on||c.goal==='aware')continue;const m=calc(c);
   for(const r of rules){if(!r.on)continue;const v=m[r.metric];if(v==null)continue;
    if(r.metric==='waste'&&c.results>0)continue;
    if(!(r.op==='gt'?v>r.value:v<r.value))continue;
@@ -352,30 +375,40 @@ function hits(){
 /* ---------- vẽ ---------- */
 const FS=[['all','Tất cả'],['on','Đang bật'],['off','Đang tắt'],['bad','Nên xem gấp'],['good','Đang tốt']];
 const stOf=c=>{const k=health(c)[0];return{all:true,on:c.on,off:!c.on,bad:k==='p-bad',good:k==='p-good'}};
+const pickOf=()=>((FL.picks||{})[St.act])||[];
+function setPick(ids){const all=St.camps.map(c=>c.id);const ps={...(FL.picks||{})};
+ if(ids.length===all.length)delete ps[St.act];else ps[St.act]=ids.length?ids:['__none'];
+ setF({picks:ps})}
+const picked=c=>{const p=pickOf();return !p.length||p.includes(c.id)};
 function filtered(){
  const q=FL.q.trim().toLowerCase(),rank={'p-bad':0,'p-watch':1,'p-good':2,'p-off':3};
  const by={bad:(a,b)=>rank[health(a)[0]]-rank[health(b)[0]]||b.spend-a.spend,spend:(a,b)=>b.spend-a.spend,cpr:(a,b)=>(calc(b).cpr??-1)-(calc(a).cpr??-1),res:(a,b)=>b.results-a.results,name:(a,b)=>a.name.localeCompare(b.name,'vi')};
- return St.camps.filter(c=>(!q||c.name.toLowerCase().includes(q))&&(!FL.goal||c.goal===FL.goal)&&stOf(c)[FL.st]).sort(by[FL.sort]||by.bad);
+ return St.camps.filter(c=>picked(c)&&(!q||c.name.toLowerCase().includes(q))&&(!FL.goal||c.goal===FL.goal)&&stOf(c)[FL.st]).sort(by[FL.sort]||by.bad);
 }
 function render(){
- const cs=St.camps,on=cs.filter(c=>c.on);
+ const list=filtered(),all=St.camps,cs=list,on=cs.filter(c=>c.on);
+ const narrowed=cs.length!==all.length;
  const spend=cs.reduce((a,c)=>a+c.spend,0),rev=cs.reduce((a,c)=>a+c.rev,0);
  const res=cs.filter(c=>c.goal!=='aware').reduce((a,c)=>a+c.results,0);
  const a=St.accts.find(x=>x.account_id===St.act);
  $('#sumLine').textContent=(St.me?St.me+' · ':'')+(a?a.name:'')+' · '+$('#dp').selectedOptions[0].textContent;
+ if(narrowed){const sp=document.createElement('span');sp.className='scope';sp.textContent='Chỉ tính '+cs.length+'/'+all.length+' camp đã lọc';$('#sumLine').appendChild(sp)}
  $('#sumSpend').textContent=short(spend);
  $('#sumRes').textContent=Math.round(res).toLocaleString('vi-VN');
  $('#sumOn').textContent=on.length+' / '+cs.length+' camp';
  $('#sumRoas').textContent=rev?dec(rev/spend,1)+' lần':'–';
- const H=hits();$('#todo')._h=H;
+ const H=hits(cs);$('#todo')._h=H;
  $('#todo').innerHTML=H.length?`<ul>${H.map((h,i)=>{const act=h.r.action,lbl=act==='note'?'Xem lại':act==='pause'?'Tắt camp':(act==='up'?'Tăng':'Giảm')+' ngân sách '+h.r.pct+'%';
-  return `<li class="k-${act}"><b>${esc(lbl)}: ${esc(h.c.name)}</b><p class="why">${esc(h.why)}</p><div class="row">${act==='note'?'':`<button class="sm ${act==='pause'?'bad':'pri'}" data-do="${i}">${esc(lbl)} ngay</button>`}<button class="sm ghost" data-snz="${i}">Để mai xem</button></div></li>`}).join('')}</ul>`
-  :`<p class="muted" style="margin-top:12px">${cs.length?'Không có việc gì gấp. Các camp đang nằm trong quy tắc của bạn.':'Chưa có chiến dịch nào trong tài khoản này.'}</p>`;
+  return `<li class="k-${act}"><b>${esc(lbl)}: ${esc(h.c.name)}</b><p class="why">${esc(h.why)}</p><div class="row">${act==='note'?'':`<button class="sm ${act==='pause'?'bad':act==='up'?'grn':'pri'}" data-do="${i}">${esc(lbl)} ngay</button>`}<button class="sm ghost" data-snz="${i}">Để mai xem</button></div></li>`}).join('')}</ul>`
+  :`<p class="muted" style="margin-top:12px">${cs.length?'Không có việc gì gấp. Các camp '+(narrowed?'đã lọc ':'')+'đang nằm trong quy tắc của bạn.':all.length?'Không có camp nào trong bộ lọc.':'Chưa có chiến dịch nào trong tài khoản này.'}</p>`;
  // bộ lọc
- const n={};for(const [k] of FS)n[k]=cs.filter(c=>stOf(c)[k]).length;
+ const base=all.filter(picked);
+ const n={};for(const [k] of FS)n[k]=base.filter(c=>stOf(c)[k]).length;
  $('#fSt').innerHTML=FS.map(([k,t])=>`<button data-fst="${k}" aria-pressed="${FL.st===k}">${t} (${n[k]})</button>`).join('');
- const list=filtered();
- $('#fCount').textContent=`Đang hiện ${list.length} / ${cs.length} camp`;
+ $('#fCount').textContent=`Đang hiện ${list.length} / ${all.length} camp`;
+ const pk=pickOf();
+ $('#pickN').textContent=pk.length?'(đã chọn '+all.filter(picked).length+'/'+all.length+')':'(đang xem tất cả)';
+ $('#pickList').innerHTML=[...all].sort((x,y)=>x.name.localeCompare(y.name,'vi')).map(c=>`<label><input type="checkbox" data-pick="${esc(c.id)}" ${picked(c)?'checked':''}><span>${esc(c.name)}</span></label>`).join('');
  $('#cards').innerHTML=list.length?list.map(c=>{const m=calc(c),[k,t]=health(c),g=GOALS[c.goal];
   return `<div class="panel card">
   <h3><span>${esc(c.name)}</span><button class="sw" role="switch" aria-checked="${c.on}" aria-label="Bật hoặc tắt ${esc(c.name)}" data-tog="${esc(c.id)}"></button></h3>
@@ -388,9 +421,9 @@ function render(){
    <div><span>Hiển thị</span><b>${esc(c.imp.toLocaleString('vi-VN'))}</b></div>
    <div><span>Thu về / chi</span><b>${m.roas!=null?esc(dec(m.roas,1))+' lần':'–'}</b></div>
   </div>
-  ${c.budget!=null?`<div class="budget"><button data-bud="${esc(c.id)}" data-f="0.8" aria-label="Giảm 20%">−20%</button><b>${esc(money(c.budget))}/ngày</b><button data-bud="${esc(c.id)}" data-f="1.2" aria-label="Tăng 20%">+20%</button></div>`:`<p class="muted" style="font-size:14px">${c.life?'Ngân sách trọn đời':'Ngân sách đặt ở nhóm quảng cáo'}</p>`}
+  ${c.budget!=null?`<div class="budget"><button data-bud="${esc(c.id)}" data-f="0.8" aria-label="Giảm 20%">−20%</button><b>${esc(money(c.budget))}/ngày</b><button data-bud="${esc(c.id)}" data-f="1.2" aria-label="Tăng 20%"${H.some(h=>h.c.id===c.id&&h.r.action==='up')?' class="grn"':''}>+20%</button></div>`:`<p class="muted" style="font-size:14px">${c.life?'Ngân sách trọn đời':'Ngân sách đặt ở nhóm quảng cáo'}</p>`}
   ${c.goal==='aware'?'':`<label class="tgt">Giá chấp nhận mỗi ${esc(g.r)}<input inputmode="numeric" data-tgt="${esc(c.id)}" value="${targets[c.id]?esc(Number(targets[c.id]).toLocaleString('vi-VN')):''}" placeholder="Ví dụ 40.000"></label>`}
- </div>`}).join(''):`<p class="muted">${cs.length?'Không có camp nào khớp bộ lọc.':''}</p>`;
+ </div>`}).join(''):`<p class="muted">${all.length?'Không có camp nào khớp bộ lọc. Bấm "Bỏ lọc" để xem tất cả.':''}</p>`;
  // quy tắc
  if(!document.activeElement||!document.activeElement.dataset||!document.activeElement.dataset.rval)
  $('#rules').innerHTML=rules.map(r=>`<div class="rule"><button class="sw" role="switch" aria-checked="${r.on}" aria-label="Bật hoặc tắt quy tắc" data-rtog="${r.id}"></button><p>${esc(ruleText(r))}</p><input inputmode="decimal" aria-label="Mức của quy tắc" data-rval="${r.id}" value="${esc(String(r.value))}"><span class="muted">${METRICS[r.metric].u==='tiền'?CUR:METRICS[r.metric].u}</span></div>`).join('');
@@ -401,13 +434,15 @@ const setF=p=>{FL={...FL,...p};SS('filter',FL);render()};
 $('#fQ').addEventListener('input',e=>setF({q:e.target.value}));
 $('#fGoal').addEventListener('change',e=>setF({goal:e.target.value}));
 $('#fSort').addEventListener('change',e=>setF({sort:e.target.value}));
-$('#fReset').addEventListener('click',()=>{$('#fQ').value='';$('#fGoal').value='';$('#fSort').value='bad';setF({q:'',st:'all',goal:'',sort:'bad'})});
+$('#fReset').addEventListener('click',()=>{$('#fQ').value='';$('#fGoal').value='';$('#fSort').value='bad';const ps={...(FL.picks||{})};delete ps[St.act];setF({q:'',st:'all',goal:'',sort:'bad',picks:ps})});
 
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  const camp=id=>St.camps.find(c=>c.id===id);
  if(d.demo!=null)return startDemo();
  if(d.fst)return setF({st:d.fst});
+ if(d.pickall!=null)return setPick(St.camps.map(c=>c.id));
+ if(d.picknone!=null){const ps={...(FL.picks||{})};ps[St.act]=['__none'];return setF({picks:ps})}
  if(d.tog){const c=camp(d.tog);b.disabled=true;await setStatus(c,!c.on);b.disabled=false;return}
  if(d.bud){b.disabled=true;await setBudget(camp(d.bud),+d.f);b.disabled=false;return}
  if(d.do!=null||d.snz!=null){const h=$('#todo')._h[+(d.do??d.snz)];if(!h)return;
@@ -419,6 +454,7 @@ document.addEventListener('click',async e=>{
  if(d.rtog){const r=rules.find(x=>x.id===d.rtog);r.on=!r.on;SS('rules',rules);render();return}
 });
 document.addEventListener('change',e=>{const d=e.target.dataset;
+ if(d.pick){const ids=[...document.querySelectorAll('#pickList input:checked')].map(x=>x.dataset.pick);setPick(ids);return}
  if(d.tgt){const v=parseInt(e.target.value.replace(/\D/g,''),10);if(v>0)targets[d.tgt]=v;else delete targets[d.tgt];SS('targets',targets);render();toast('Đã lưu mức giá')}
  if(d.rval){const r=rules.find(x=>x.id===d.rval);const v=parseFloat(e.target.value.replace(/\s/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));if(isFinite(v)){r.value=v;SS('rules',rules);e.target.blur();render();toast('Đã lưu quy tắc')}}
 });
@@ -445,7 +481,7 @@ function startDemo(){St.demo=true;$('#demoBar').style.display='block';if(!target
 
 /* ---------- khởi động ---------- */
 function show(id){for(const s of ['sSetup','sLogin','sMain'])$('#'+s).hidden=s!==id;
- const m=id==='sMain';$('#acct').hidden=!m;$('#dp').hidden=!m;$('#refresh').hidden=!m;$('#logout').hidden=!m;
+ const m=id==='sMain';$('#acct').hidden=!m;$('#dp').hidden=!m;$('#refresh').hidden=!m;$('#addAcct').hidden=!m;$('#logout').hidden=!m;
  $('#logout').textContent=St.demo?'Thoát xem thử':'Thoát';}
 function start(){
  if(location.protocol==='file:'){show(cfg.appId?'sLogin':'sSetup');showErr('#loginErr','Facebook chỉ cho đăng nhập khi app được mở bằng địa chỉ https (ví dụ trên GitHub Pages). Mở file trực tiếp trên máy thì chỉ xem thử được.');return}
