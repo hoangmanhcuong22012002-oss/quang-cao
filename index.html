@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trợ lý quảng cáo</title>
+<meta name="description" content="Đăng nhập bằng Facebook để xem, lọc, bật/tắt và đổi ngân sách chiến dịch quảng cáo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--panel:#0f3358;--panel2:#143d68;--line:#24527f;--ink:#fff;--muted:#b4cbe2;--sky:#8fd3ff;--pink:#ff5c8a;--amber:#ffd166;--fb:#1877f2}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.1;font-weight:600}
+h1{font-size:clamp(30px,6vw,48px);font-weight:300}
+h2{font-size:clamp(22px,4vw,28px);font-weight:400}
+p{margin:0}
+a{color:var(--sky)}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);padding:8px 16px;font-weight:600}
+button:disabled{opacity:.55;cursor:wait}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.pri{background:var(--sky);color:#06213b;border-color:var(--sky)}
+.bad{background:var(--pink);color:#2a0612;border-color:var(--pink)}
+.ghost{background:none}
+.sm{min-height:40px;padding:6px 12px;font-size:15px}
+input,select{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:#082038;padding:10px 12px}
+label{display:block;font-weight:600;margin-bottom:6px}
+.hint{display:block;color:var(--muted);font-size:14px;font-weight:400;margin-top:2px}
+.muted{color:var(--muted)}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(4vw,16px);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top b{font-size:19px;flex:1 0 auto}
+.top select{flex:1 1 150px;width:auto;min-height:44px}
+@media(max-width:600px){.top b{flex-basis:100%}}
+main{max-width:1240px;margin:0 auto;padding:20px max(4vw,16px) 60px}
+.band{margin-top:26px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+.note{background:#0c2d4d;border:1px dashed var(--line);border-radius:14px;padding:12px 14px;color:var(--muted);font-size:15px}
+.note b{color:var(--ink)}
+.center{max-width:560px;margin:6vh auto 0;text-align:center}
+.fbbtn{background:var(--fb);border-color:var(--fb);color:#fff;font-size:18px;min-height:56px;padding:12px 26px;display:inline-flex;align-items:center;gap:12px;border-radius:14px}
+.fbbtn svg{width:26px;height:26px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.big{font-size:clamp(44px,9vw,72px);font-weight:300;line-height:1;letter-spacing:-.02em}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}
+.kpis div{border-top:1px solid var(--line);padding-top:10px}
+.kpis span{display:block;color:var(--muted);font-size:14px}
+.kpis strong{font-size:clamp(19px,4vw,24px)}
+.todo ul{padding:0;margin:12px 0 0}
+.todo li{list-style:none;border-radius:14px;padding:14px;margin-bottom:10px;background:var(--panel2);border-left:6px solid var(--amber)}
+.todo li.k-pause{border-left-color:var(--pink)}.todo li.k-up{border-left-color:var(--sky)}
+.todo .why{color:var(--muted);font-size:15px;margin:4px 0 10px}
+.filters{display:grid;gap:12px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chips button{font-weight:400;font-size:15px;border-radius:99px;min-height:40px}
+.chips button[aria-pressed=true]{background:var(--sky);color:#06213b;border-color:var(--sky);font-weight:700}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:480px){.two{grid-template-columns:minmax(0,1fr)}}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.card h3{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;font-size:18px}
+.mets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.mets span{display:block;color:var(--muted);font-size:13px}
+.mets b{font-size:17px}
+.pill{display:inline-block;border-radius:99px;padding:4px 12px;font-size:14px;font-weight:700;white-space:nowrap}
+.p-good{background:var(--sky);color:#06213b}.p-watch{background:var(--amber);color:#2b1d00}.p-bad{background:var(--pink);color:#2a0612}.p-off{background:#2a4a6b;color:var(--muted)}
+.budget{display:flex;align-items:center;gap:8px;background:#082038;border-radius:12px;padding:6px}
+.budget b{flex:1;text-align:center;font-size:15px}
+.budget button{min-width:52px;padding:4px 8px}
+.sw{position:relative;width:58px;height:34px;border-radius:99px;background:#2a4a6b;border:0;padding:0;min-height:34px;flex:none}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .15s}
+.sw[aria-checked=true]{background:var(--sky)}.sw[aria-checked=true]::after{left:28px}
+@media(prefers-reduced-motion:reduce){.sw::after{transition:none}}
+.tgt{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px;color:var(--muted)}
+.tgt input{min-height:40px;width:9em;flex:none;font-size:16px}
+.rule{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.rule p{flex:1 1 220px}
+.rule input{width:9em;min-height:40px}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:22px;width:min(480px,calc(100vw - 24px))}
+dialog::backdrop{background:rgba(2,10,20,.7)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#06213b;padding:12px 18px;border-radius:12px;font-weight:600;max-width:calc(100vw - 32px);display:none;z-index:20}
+.demo{background:var(--amber);color:#2b1d00;padding:10px max(4vw,16px);font-weight:600;display:none}
+ol.steps{text-align:left;padding-left:22px}ol.steps li{margin-bottom:8px}
+.err{background:#3a0f22;border:1px solid var(--pink);border-radius:14px;padding:12px 14px;margin-top:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="demo" id="demoBar">Đang xem số liệu mẫu. Bật/tắt và đổi ngân sách ở đây không ảnh hưởng tài khoản thật.</div>
+<header class="top">
+ <b>Trợ lý quảng cáo</b>
+ <select id="acct" aria-label="Chọn tài khoản quảng cáo" hidden></select>
+ <select id="dp" aria-label="Khoảng thời gian" hidden>
+  <option value="today">Hôm nay</option><option value="yesterday">Hôm qua</option><option value="last_7d">7 ngày qua</option><option value="last_30d">30 ngày qua</option><option value="maximum">Từ trước tới nay</option>
+ </select>
+ <button class="sm" id="refresh" hidden>Tải lại</button>
+ <button class="sm ghost" id="logout" hidden>Thoát</button>
+</header>
+
+<main>
+ <!-- CÀI ĐẶT LẦN ĐẦU -->
+ <section id="sSetup" hidden>
+  <div class="center panel">
+   <h1>Cài đặt lần đầu</h1>
+   <p class="muted" style="margin:10px 0 16px">Nhập mã ứng dụng (App ID) bạn tạo trên Meta for Developers. Chỉ cần làm 1 lần.</p>
+   <form id="setupForm" style="text-align:left;display:grid;gap:14px">
+    <div><label for="appId">App ID<span class="hint">Dãy số ở trang Cài đặt → Thông tin cơ bản của ứng dụng</span></label><input id="appId" inputmode="numeric" required></div>
+    <div><label for="cfgId">Configuration ID (nếu có)<span class="hint">Chỉ cần khi ứng dụng dùng "Facebook Login for Business". Không có thì để trống.</span></label><input id="cfgId" inputmode="numeric"></div>
+    <button class="pri" type="submit">Lưu và tiếp tục</button>
+   </form>
+   <button class="ghost" data-demo style="margin-top:12px">Xem thử với số liệu mẫu</button>
+  </div>
+ </section>
+
+ <!-- ĐĂNG NHẬP -->
+ <section id="sLogin" hidden>
+  <div class="center">
+   <h1>Quản lý quảng cáo Facebook thật dễ</h1>
+   <p class="muted" style="margin:12px auto 24px;max-width:46ch">Đăng nhập một lần để xem tất cả chiến dịch, biết camp nào đang lỗ, và bật/tắt hay đổi ngân sách ngay tại đây.</p>
+   <button class="fbbtn" id="loginBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12z"/></svg>Đăng nhập bằng Facebook</button>
+   <p class="muted" style="margin-top:18px;font-size:14px">App chỉ chạy trên trình duyệt của bạn, không có máy chủ riêng, không lưu mật khẩu. Facebook sẽ hỏi bạn cho phép xem và quản lý quảng cáo.</p>
+   <div class="row" style="justify-content:center;margin-top:12px"><button class="ghost sm" data-demo>Xem thử với số liệu mẫu</button><button class="ghost sm" id="resetCfg">Đổi App ID</button></div>
+   <div id="loginErr"></div>
+  </div>
+ </section>
+
+ <!-- CHÍNH -->
+ <section id="sMain" hidden>
+  <div id="mainErr"></div>
+  <div class="hero">
+   <div class="panel">
+    <p class="muted" id="sumLine"></p>
+    <div class="big" id="sumSpend" style="margin-top:10px">–</div>
+    <p class="muted">đã chi trong khoảng thời gian đã chọn</p>
+    <div class="kpis">
+     <div><span>Kết quả</span><strong id="sumRes">–</strong></div>
+     <div><span>Đang chạy</span><strong id="sumOn">–</strong></div>
+     <div><span>Thu về / chi</span><strong id="sumRoas">–</strong></div>
+    </div>
+   </div>
+   <div class="panel todo"><h2>Việc nên làm ngay</h2><div id="todo"></div></div>
+  </div>
+
+  <div class="band panel filters">
+   <h2>Chiến dịch</h2>
+   <input id="fQ" type="search" placeholder="Tìm theo tên camp" aria-label="Tìm camp theo tên">
+   <div class="chips" id="fSt" role="group" aria-label="Lọc theo tình trạng"></div>
+   <div class="two">
+    <div><label for="fGoal">Mục tiêu</label><select id="fGoal"></select></div>
+    <div><label for="fSort">Sắp xếp</label><select id="fSort"><option value="bad">Đáng lo nhất lên đầu</option><option value="spend">Chi nhiều nhất</option><option value="cpr">Giá mỗi kết quả cao nhất</option><option value="res">Nhiều kết quả nhất</option><option value="name">Tên A → Z</option></select></div>
+   </div>
+   <div class="row" style="justify-content:space-between"><p class="muted" id="fCount"></p><button class="sm ghost" id="fReset">Bỏ lọc</button></div>
+  </div>
+  <div class="cards band" id="cards"></div>
+
+  <details class="band panel" id="rulesBox">
+   <summary style="cursor:pointer;font-size:22px;min-height:44px">Quy tắc của bạn</summary>
+   <p class="muted" style="margin:8px 0">App dùng các quy tắc này để báo "Việc nên làm ngay". Sửa con số cho hợp với shop rồi bấm ra ngoài để lưu. App không tự làm gì khi bạn chưa bấm đồng ý.</p>
+   <div id="rules"></div>
+  </details>
+ </section>
+</main>
+
+<dialog id="dlg"><h2 id="dlgT"></h2><p class="muted" id="dlgB" style="margin:12px 0 18px"></p><div class="row" style="justify-content:flex-end"><button id="dlgNo">Huỷ</button><button class="pri" id="dlgYes">Đồng ý</button></div></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const API='v23.0';
+const SCOPES='ads_read,ads_management';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS=(k,d)=>{try{const v=localStorage.getItem('fbqc-'+k);return v==null?d:JSON.parse(v)}catch(e){return d}};
+const SS=(k,v)=>{try{localStorage.setItem('fbqc-'+k,JSON.stringify(v))}catch(e){}};
+const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',4000)};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+
+/* tiền tệ không có số lẻ: ngân sách trả về đúng bằng số tiền */
+const ZERO=['CLP','COP','CRC','HUF','ISK','IDR','JPY','KRW','PYG','TWD','VND'];
+const off=cur=>ZERO.includes(cur)?1:100;
+let CUR='VND';
+const money=v=>v==null||!isFinite(v)?'–':new Intl.NumberFormat('vi-VN',{style:'currency',currency:CUR,maximumFractionDigits:off(CUR)===1?0:2}).format(v);
+const short=v=>v==null||!isFinite(v)?'–':(v>=1e6&&off(CUR)===1)?(v/1e6).toLocaleString('vi-VN',{maximumFractionDigits:1})+' triệu':money(v);
+const dec=(v,d=1)=>v==null||!isFinite(v)?'–':v.toLocaleString('vi-VN',{maximumFractionDigits:d});
+
+const GOALS={msg:{n:'Tin nhắn',r:'tin nhắn'},sale:{n:'Đơn hàng',r:'đơn'},lead:{n:'Khách để lại thông tin',r:'khách'},traffic:{n:'Người vào website',r:'lượt vào'},eng:{n:'Tương tác',r:'tương tác'},aware:{n:'Nhiều người biết',r:'1.000 người thấy'}};
+const ACT_KEYS={msg:['onsite_conversion.messaging_conversation_started_7d'],sale:['omni_purchase','purchase','offsite_conversion.fb_pixel_purchase'],lead:['lead','onsite_conversion.lead_grouped','offsite_conversion.fb_pixel_lead'],traffic:['landing_page_view','link_click'],eng:['post_engagement']};
+function goalOf(obj,A){
+ obj=String(obj||'');
+ if(/SALES|CONVERSIONS|CATALOG/.test(obj))return 'sale';
+ if(/LEAD/.test(obj))return 'lead';
+ if(/TRAFFIC|LINK_CLICKS/.test(obj))return 'traffic';
+ if(/AWARENESS|REACH|VIDEO_VIEWS/.test(obj))return 'aware';
+ if(A['onsite_conversion.messaging_conversation_started_7d']!=null||/MESSAGES/.test(obj))return 'msg';
+ return 'eng';
+}
+function toCamp(x){
+ const ins=(x.insights&&x.insights.data&&x.insights.data[0])||{};
+ const A={},V={};(ins.actions||[]).forEach(a=>A[a.action_type]=+a.value);(ins.action_values||[]).forEach(a=>V[a.action_type]=+a.value);
+ const goal=goalOf(x.objective,A);
+ let results=0;
+ if(goal==='aware')results=(+ins.reach||0)/1000;
+ else for(const k of ACT_KEYS[goal]){if(A[k]!=null){results=A[k];break}}
+ let rev=0;for(const k of ACT_KEYS.sale){if(V[k]!=null){rev=V[k];break}}
+ return{id:x.id,name:x.name,on:x.status==='ACTIVE',eff:x.effective_status,goal,
+  budget:x.daily_budget?(+x.daily_budget)/off(CUR):null,life:x.lifetime_budget&&+x.lifetime_budget>0,
+  spend:+ins.spend||0,imp:+ins.impressions||0,clk:+ins.inline_link_clicks||0,results,rev};
+}
+const calc=c=>({cpr:c.results>0?c.spend/c.results:null,waste:c.results>0?0:c.spend,ctr:c.imp>0?c.clk/c.imp*100:null,roas:c.rev>0&&c.spend>0?c.rev/c.spend:null,spend:c.spend});
+
+/* ---------- trạng thái ---------- */
+let cfg=LS('cfg',{});
+const St={me:'',accts:[],act:LS('act',''),dp:LS('dp','last_7d'),camps:[],demo:false,busy:false};
+let targets=LS('targets',{});
+let snooze=LS('snooze',{});
+let FL=LS('filter',{q:'',st:'all',goal:'',sort:'bad'});
+const METRICS={cpr:{n:'Giá mỗi kết quả',u:'tiền'},waste:{n:'Tiền đã chi mà chưa có kết quả',u:'tiền'},ctr:{n:'Tỉ lệ bấm (CTR)',u:'%'},roas:{n:'Tiền thu về / tiền quảng cáo',u:'lần'}};
+const ACTS={pause:'tắt camp',up:'tăng ngân sách',down:'giảm ngân sách',note:'nhắc tôi xem lại'};
+let rules=LS('rules',[
+ {id:'waste',on:true,metric:'waste',op:'gt',value:200000,action:'pause',pct:0},
+ {id:'exp',on:true,metric:'cpr',op:'gt',value:100000,action:'pause',pct:0},
+ {id:'cheap',on:true,metric:'cpr',op:'lt',value:40000,action:'up',pct:20},
+ {id:'ctr',on:true,metric:'ctr',op:'lt',value:0.8,action:'note',pct:0},
+ {id:'roas',on:false,metric:'roas',op:'gt',value:3,action:'up',pct:20}
+]);
+
+/* ---------- Facebook ---------- */
+function api(path,method='get',params={}){
+ if(St.demo)return demoApi(path,method,params);
+ return new Promise((res,rej)=>FB.api(path,method,params,r=>{if(!r||r.error)rej(r&&r.error||{message:'Không có phản hồi'});else res(r)}));
+}
+function fbErr(e){
+ const m=e&&e.message||'Lỗi không rõ';
+ if(e&&(e.code===190||e.code===102))return 'Phiên đăng nhập đã hết hạn. Bấm "Thoát" rồi đăng nhập lại.';
+ if(e&&(e.code===200||e.code===10||/permission/i.test(m)))return 'Facebook chưa cho phép quyền quản lý quảng cáo. Hãy đăng nhập lại và bấm "Cho phép" tất cả quyền. Chi tiết: '+m;
+ if(e&&(e.code===17||e.code===4||e.code===80004))return 'Facebook đang giới hạn số lần gọi. Đợi vài phút rồi bấm "Tải lại".';
+ return 'Facebook báo lỗi: '+m;
+}
+function showErr(where,msg){$(where).innerHTML=msg?`<div class="err">${esc(msg)}</div>`:''}
+function loadSDK(){
+ if(window.FB){init();return}
+ window.fbAsyncInit=init;
+ const s=document.createElement('script');s.async=true;s.crossOrigin='anonymous';s.src='https://connect.facebook.net/vi_VN/sdk.js';
+ s.onerror=()=>{show('sLogin');showErr('#loginErr','Không tải được công cụ đăng nhập của Facebook. Kiểm tra mạng, hoặc tắt trình chặn quảng cáo cho trang này.')};
+ document.head.appendChild(s);
+}
+function init(){
+ FB.init({appId:cfg.appId,cookie:true,xfbml:false,version:API});
+ FB.getLoginStatus(onStatus);
+}
+function onStatus(r){
+ if(r&&r.status==='connected')afterLogin();
+ else{show('sLogin')}
+}
+$('#loginBtn').addEventListener('click',()=>{
+ if(!window.FB){toast('Đang tải công cụ của Facebook, thử lại sau vài giây');return}
+ showErr('#loginErr','');
+ FB.login(r=>{if(r&&r.status==='connected')afterLogin();else showErr('#loginErr','Bạn chưa đăng nhập xong. Bấm lại nút và cho phép đầy đủ quyền.')},
+  cfg.cfgId?{config_id:cfg.cfgId}:{scope:SCOPES,return_scopes:true});
+});
+async function afterLogin(){
+ show('sMain');setBusy(true);showErr('#mainErr','');
+ try{
+  const me=await api('/me','get',{fields:'name'});St.me=me.name||'';
+  const ac=await api('/me/adaccounts','get',{fields:'name,account_id,currency,account_status',limit:200});
+  St.accts=(ac.data||[]);
+  if(!St.accts.length){showErr('#mainErr','Tài khoản Facebook này chưa có tài khoản quảng cáo nào, hoặc bạn chưa cấp quyền cho tài khoản quảng cáo. Bấm "Thoát", đăng nhập lại và chọn tài khoản quảng cáo khi Facebook hỏi.');setBusy(false);return}
+  if(!St.accts.some(a=>a.account_id===St.act))St.act=St.accts[0].account_id;
+  drawAcctSel();await loadCamps();
+ }catch(e){showErr('#mainErr',fbErr(e))}
+ setBusy(false);
+}
+async function loadCamps(){
+ const a=St.accts.find(x=>x.account_id===St.act);CUR=(a&&a.currency)||'VND';
+ setBusy(true);showErr('#mainErr','');
+ try{
+  let r=await api(`/act_${St.act}/campaigns`,'get',{fields:`id,name,status,effective_status,objective,daily_budget,lifetime_budget,insights.date_preset(${St.dp}){spend,impressions,reach,inline_link_clicks,actions,action_values}`,limit:200});
+  let rows=r.data||[];
+  while(r.paging&&r.paging.next&&rows.length<1000&&!St.demo){r=await api(r.paging.next.replace(/^https:\/\/graph\.facebook\.com\/v[\d.]+/,''));rows=rows.concat(r.data||[])}
+  St.camps=rows.filter(x=>!['DELETED','ARCHIVED'].includes(x.effective_status)).map(toCamp);
+ }catch(e){showErr('#mainErr',fbErr(e))}
+ setBusy(false);render();
+}
+function setBusy(b){St.busy=b;$('#refresh').disabled=b;$('#refresh').textContent=b?'Đang tải…':'Tải lại'}
+function drawAcctSel(){
+ const s=$('#acct');s.innerHTML='';
+ for(const a of St.accts){const o=document.createElement('option');o.value=a.account_id;o.textContent=(a.name||'Tài khoản')+' · '+a.account_id+(a.account_status!==1?' (bị hạn chế)':'');s.appendChild(o)}
+ s.value=St.act;
+}
+$('#acct').addEventListener('change',e=>{St.act=e.target.value;SS('act',St.act);loadCamps()});
+$('#dp').value=St.dp;
+$('#dp').addEventListener('change',e=>{St.dp=e.target.value;SS('dp',St.dp);loadCamps()});
+$('#refresh').addEventListener('click',()=>loadCamps());
+$('#logout').addEventListener('click',()=>{
+ if(St.demo){St.demo=false;$('#demoBar').style.display='none';start();return}
+ if(window.FB)FB.logout(()=>{St.camps=[];show('sLogin')});else show('sLogin');
+});
+$('#resetCfg').addEventListener('click',()=>{$('#appId').value=cfg.appId||'';$('#cfgId').value=cfg.cfgId||'';show('sSetup')});
+$('#setupForm').addEventListener('submit',e=>{e.preventDefault();
+ const id=$('#appId').value.replace(/\D/g,'');if(!id){toast('App ID chỉ gồm chữ số');return}
+ cfg={appId:id,cfgId:$('#cfgId').value.replace(/\D/g,'')};SS('cfg',cfg);
+ if(window.FB){location.reload();return}
+ loadSDK();
+});
+
+/* ---------- hành động thật ---------- */
+function ask(t,b,yes='Đồng ý',danger=false){
+ return new Promise(res=>{const d=$('#dlg');$('#dlgT').textContent=t;$('#dlgB').textContent=b;$('#dlgYes').textContent=yes;$('#dlgYes').className=danger?'bad':'pri';
+  const done=v=>{d.close();$('#dlgYes').onclick=$('#dlgNo').onclick=null;res(v)};
+  $('#dlgYes').onclick=()=>done(true);$('#dlgNo').onclick=()=>done(false);d.oncancel=()=>res(false);d.showModal()});
+}
+async function setStatus(c,on){
+ if(!await ask(on?'Bật lại camp?':'Tắt camp?',`"${c.name}" sẽ ${on?'được bật lại và bắt đầu tiêu tiền':'dừng chạy ngay, không tiêu thêm tiền'} trên Facebook.`,on?'Bật camp':'Tắt camp',!on))return false;
+ try{await api('/'+c.id,'post',{status:on?'ACTIVE':'PAUSED'});toast(on?'Đã bật camp trên Facebook':'Đã tắt camp trên Facebook');await loadCamps();return true}
+ catch(e){toast(fbErr(e));return false}
+}
+async function setBudget(c,f){
+ if(c.budget==null){toast(c.life?'Camp này dùng ngân sách trọn đời, hãy chỉnh trong Ads Manager.':'Ngân sách của camp này nằm ở từng nhóm quảng cáo, hãy chỉnh trong Ads Manager.');return false}
+ const step=off(CUR)===1?1000:1;
+ const nb=Math.max(step,Math.round(c.budget*f/step)*step);
+ if(!await ask(f>1?'Tăng ngân sách?':'Giảm ngân sách?',`"${c.name}": từ ${money(c.budget)} lên ${money(nb)} mỗi ngày.`.replace(' lên ',f>1?' lên ':' xuống '),'Đồng ý'))return false;
+ try{await api('/'+c.id,'post',{daily_budget:String(Math.round(nb*off(CUR)))});toast('Đã đổi ngân sách trên Facebook: '+money(nb)+'/ngày');await loadCamps();return true}
+ catch(e){toast(fbErr(e));return false}
+}
+
+/* ---------- đánh giá ---------- */
+function health(c){
+ if(!c.on)return['p-off','Đang tắt'];
+ if(c.eff&&c.eff!=='ACTIVE'&&c.eff!=='PAUSED'&&c.eff!=='CAMPAIGN_PAUSED')return['p-watch',({IN_PROCESS:'Đang xử lý',WITH_ISSUES:'Có lỗi',PENDING_REVIEW:'Đang chờ duyệt',DISAPPROVED:'Bị từ chối',PENDING_BILLING_INFO:'Thiếu thanh toán'})[c.eff]||'Chưa chạy'];
+ const t=+targets[c.id]||0,m=calc(c);
+ if(!t)return['p-watch','Chưa đặt mức giá'];
+ if(m.cpr==null)return c.spend>t*1.5?['p-bad','Tốn tiền, chưa ra']:['p-watch','Chờ thêm'];
+ if(m.cpr<=t)return['p-good','Đang tốt'];
+ if(m.cpr<=t*1.3)return['p-watch','Hơi đắt'];
+ return['p-bad','Quá đắt'];
+}
+const fmtM=(k,v)=>METRICS[k].u==='tiền'?money(v):dec(v,2)+' '+METRICS[k].u;
+function ruleText(r){const a=r.action==='up'||r.action==='down'?`${ACTS[r.action]} ${r.pct}%`:ACTS[r.action];return `Nếu ${METRICS[r.metric].n.toLowerCase()} ${r.op==='gt'?'cao hơn':'thấp hơn'} mức này thì ${a}`}
+function hits(){
+ const out=[];
+ for(const c of St.camps){if(!c.on||c.goal==='aware')continue;const m=calc(c);
+  for(const r of rules){if(!r.on)continue;const v=m[r.metric];if(v==null)continue;
+   if(r.metric==='waste'&&c.results>0)continue;
+   if(!(r.op==='gt'?v>r.value:v<r.value))continue;
+   if(snooze[c.id+':'+r.id]===today())continue;
+   out.push({c,r,why:`${METRICS[r.metric].n}: ${fmtM(r.metric,v)} (mức của bạn: ${fmtM(r.metric,r.value)}).`})}}
+ const o={pause:0,down:1,up:2,note:3};return out.sort((a,b)=>o[a.r.action]-o[b.r.action]);
+}
+
+/* ---------- vẽ ---------- */
+const FS=[['all','Tất cả'],['on','Đang bật'],['off','Đang tắt'],['bad','Nên xem gấp'],['good','Đang tốt']];
+const stOf=c=>{const k=health(c)[0];return{all:true,on:c.on,off:!c.on,bad:k==='p-bad',good:k==='p-good'}};
+function filtered(){
+ const q=FL.q.trim().toLowerCase(),rank={'p-bad':0,'p-watch':1,'p-good':2,'p-off':3};
+ const by={bad:(a,b)=>rank[health(a)[0]]-rank[health(b)[0]]||b.spend-a.spend,spend:(a,b)=>b.spend-a.spend,cpr:(a,b)=>(calc(b).cpr??-1)-(calc(a).cpr??-1),res:(a,b)=>b.results-a.results,name:(a,b)=>a.name.localeCompare(b.name,'vi')};
+ return St.camps.filter(c=>(!q||c.name.toLowerCase().includes(q))&&(!FL.goal||c.goal===FL.goal)&&stOf(c)[FL.st]).sort(by[FL.sort]||by.bad);
+}
+function render(){
+ const cs=St.camps,on=cs.filter(c=>c.on);
+ const spend=cs.reduce((a,c)=>a+c.spend,0),rev=cs.reduce((a,c)=>a+c.rev,0);
+ const res=cs.filter(c=>c.goal!=='aware').reduce((a,c)=>a+c.results,0);
+ const a=St.accts.find(x=>x.account_id===St.act);
+ $('#sumLine').textContent=(St.me?St.me+' · ':'')+(a?a.name:'')+' · '+$('#dp').selectedOptions[0].textContent;
+ $('#sumSpend').textContent=short(spend);
+ $('#sumRes').textContent=Math.round(res).toLocaleString('vi-VN');
+ $('#sumOn').textContent=on.length+' / '+cs.length+' camp';
+ $('#sumRoas').textContent=rev?dec(rev/spend,1)+' lần':'–';
+ const H=hits();$('#todo')._h=H;
+ $('#todo').innerHTML=H.length?`<ul>${H.map((h,i)=>{const act=h.r.action,lbl=act==='note'?'Xem lại':act==='pause'?'Tắt camp':(act==='up'?'Tăng':'Giảm')+' ngân sách '+h.r.pct+'%';
+  return `<li class="k-${act}"><b>${esc(lbl)}: ${esc(h.c.name)}</b><p class="why">${esc(h.why)}</p><div class="row">${act==='note'?'':`<button class="sm ${act==='pause'?'bad':'pri'}" data-do="${i}">${esc(lbl)} ngay</button>`}<button class="sm ghost" data-snz="${i}">Để mai xem</button></div></li>`}).join('')}</ul>`
+  :`<p class="muted" style="margin-top:12px">${cs.length?'Không có việc gì gấp. Các camp đang nằm trong quy tắc của bạn.':'Chưa có chiến dịch nào trong tài khoản này.'}</p>`;
+ // bộ lọc
+ const n={};for(const [k] of FS)n[k]=cs.filter(c=>stOf(c)[k]).length;
+ $('#fSt').innerHTML=FS.map(([k,t])=>`<button data-fst="${k}" aria-pressed="${FL.st===k}">${t} (${n[k]})</button>`).join('');
+ const list=filtered();
+ $('#fCount').textContent=`Đang hiện ${list.length} / ${cs.length} camp`;
+ $('#cards').innerHTML=list.length?list.map(c=>{const m=calc(c),[k,t]=health(c),g=GOALS[c.goal];
+  return `<div class="panel card">
+  <h3><span>${esc(c.name)}</span><button class="sw" role="switch" aria-checked="${c.on}" aria-label="Bật hoặc tắt ${esc(c.name)}" data-tog="${esc(c.id)}"></button></h3>
+  <p style="margin-top:6px"><span class="pill ${k}">${esc(t)}</span> <span class="muted" style="font-size:14px">${esc(g.n)}</span></p>
+  <div class="mets">
+   <div><span>Đã chi</span><b>${esc(short(c.spend))}</b></div>
+   <div><span>${c.goal==='aware'?'Nghìn người thấy':'Kết quả'}</span><b>${esc(dec(c.results,c.goal==='aware'?1:0))}</b></div>
+   <div><span>Giá mỗi ${esc(g.r)}</span><b>${esc(short(m.cpr))}</b></div>
+   <div><span>Tỉ lệ bấm</span><b>${m.ctr!=null?esc(dec(m.ctr,2))+'%':'–'}</b></div>
+   <div><span>Hiển thị</span><b>${esc(c.imp.toLocaleString('vi-VN'))}</b></div>
+   <div><span>Thu về / chi</span><b>${m.roas!=null?esc(dec(m.roas,1))+' lần':'–'}</b></div>
+  </div>
+  ${c.budget!=null?`<div class="budget"><button data-bud="${esc(c.id)}" data-f="0.8" aria-label="Giảm 20%">−20%</button><b>${esc(money(c.budget))}/ngày</b><button data-bud="${esc(c.id)}" data-f="1.2" aria-label="Tăng 20%">+20%</button></div>`:`<p class="muted" style="font-size:14px">${c.life?'Ngân sách trọn đời':'Ngân sách đặt ở nhóm quảng cáo'}</p>`}
+  ${c.goal==='aware'?'':`<label class="tgt">Giá chấp nhận mỗi ${esc(g.r)}<input inputmode="numeric" data-tgt="${esc(c.id)}" value="${targets[c.id]?esc(Number(targets[c.id]).toLocaleString('vi-VN')):''}" placeholder="Ví dụ 40.000"></label>`}
+ </div>`}).join(''):`<p class="muted">${cs.length?'Không có camp nào khớp bộ lọc.':''}</p>`;
+ // quy tắc
+ if(!document.activeElement||!document.activeElement.dataset||!document.activeElement.dataset.rval)
+ $('#rules').innerHTML=rules.map(r=>`<div class="rule"><button class="sw" role="switch" aria-checked="${r.on}" aria-label="Bật hoặc tắt quy tắc" data-rtog="${r.id}"></button><p>${esc(ruleText(r))}</p><input inputmode="decimal" aria-label="Mức của quy tắc" data-rval="${r.id}" value="${esc(String(r.value))}"><span class="muted">${METRICS[r.metric].u==='tiền'?CUR:METRICS[r.metric].u}</span></div>`).join('');
+}
+$('#fGoal').innerHTML='<option value="">Tất cả mục tiêu</option>'+Object.entries(GOALS).map(([k,g])=>`<option value="${k}">${g.n}</option>`).join('');
+$('#fQ').value=FL.q;$('#fGoal').value=FL.goal;$('#fSort').value=FL.sort;
+const setF=p=>{FL={...FL,...p};SS('filter',FL);render()};
+$('#fQ').addEventListener('input',e=>setF({q:e.target.value}));
+$('#fGoal').addEventListener('change',e=>setF({goal:e.target.value}));
+$('#fSort').addEventListener('change',e=>setF({sort:e.target.value}));
+$('#fReset').addEventListener('click',()=>{$('#fQ').value='';$('#fGoal').value='';$('#fSort').value='bad';setF({q:'',st:'all',goal:'',sort:'bad'})});
+
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ const camp=id=>St.camps.find(c=>c.id===id);
+ if(d.demo!=null)return startDemo();
+ if(d.fst)return setF({st:d.fst});
+ if(d.tog){const c=camp(d.tog);b.disabled=true;await setStatus(c,!c.on);b.disabled=false;return}
+ if(d.bud){b.disabled=true;await setBudget(camp(d.bud),+d.f);b.disabled=false;return}
+ if(d.do!=null||d.snz!=null){const h=$('#todo')._h[+(d.do??d.snz)];if(!h)return;
+  if(d.snz!=null){snooze[h.c.id+':'+h.r.id]=today();SS('snooze',snooze);render();return}
+  b.disabled=true;
+  if(h.r.action==='pause')await setStatus(h.c,false);
+  else await setBudget(h.c,h.r.action==='up'?1+h.r.pct/100:1-h.r.pct/100);
+  b.disabled=false;return}
+ if(d.rtog){const r=rules.find(x=>x.id===d.rtog);r.on=!r.on;SS('rules',rules);render();return}
+});
+document.addEventListener('change',e=>{const d=e.target.dataset;
+ if(d.tgt){const v=parseInt(e.target.value.replace(/\D/g,''),10);if(v>0)targets[d.tgt]=v;else delete targets[d.tgt];SS('targets',targets);render();toast('Đã lưu mức giá')}
+ if(d.rval){const r=rules.find(x=>x.id===d.rval);const v=parseFloat(e.target.value.replace(/\s/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));if(isFinite(v)){r.value=v;SS('rules',rules);e.target.blur();render();toast('Đã lưu quy tắc')}}
+});
+
+/* ---------- số liệu mẫu ---------- */
+const DEMO=[
+ {id:'d1',name:'Áo thun hè - tin nhắn',status:'ACTIVE',effective_status:'ACTIVE',objective:'OUTCOME_ENGAGEMENT',daily_budget:'300000',insights:{data:[{spend:'1450000',impressions:'41000',reach:'28000',inline_link_clicks:'820',actions:[{action_type:'onsite_conversion.messaging_conversation_started_7d',value:'38'}]}]}},
+ {id:'d2',name:'Váy công sở - đơn web',status:'ACTIVE',effective_status:'ACTIVE',objective:'OUTCOME_SALES',daily_budget:'500000',insights:{data:[{spend:'1980000',impressions:'52000',reach:'35000',inline_link_clicks:'610',actions:[{action_type:'omni_purchase',value:'9'}],action_values:[{action_type:'omni_purchase',value:'4100000'}]}]}},
+ {id:'d3',name:'Túi xách - video',status:'ACTIVE',effective_status:'ACTIVE',objective:'OUTCOME_ENGAGEMENT',daily_budget:'200000',insights:{data:[{spend:'260000',impressions:'21000',reach:'16000',inline_link_clicks:'95',actions:[]}]}},
+ {id:'d4',name:'Giày sandal - khách mới',status:'PAUSED',effective_status:'PAUSED',objective:'OUTCOME_ENGAGEMENT',daily_budget:'150000',insights:{data:[{spend:'870000',impressions:'30000',reach:'22000',inline_link_clicks:'330',actions:[{action_type:'onsite_conversion.messaging_conversation_started_7d',value:'11'}]}]}},
+ {id:'d5',name:'Mỹ phẩm - để lại SĐT',status:'ACTIVE',effective_status:'ACTIVE',objective:'OUTCOME_LEADS',insights:{data:[{spend:'1180000',impressions:'38000',reach:'25000',inline_link_clicks:'700',actions:[{action_type:'lead',value:'25'}]}]}}
+];
+function demoApi(path,method,params){
+ return new Promise(res=>setTimeout(()=>{
+  if(path==='/me')return res({name:'Chủ shop (mẫu)'});
+  if(path==='/me/adaccounts')return res({data:[{name:'Shop mẫu',account_id:'000000',currency:'VND',account_status:1}]});
+  if(/campaigns$/.test(path))return res({data:JSON.parse(JSON.stringify(DEMO))});
+  const x=DEMO.find(c=>'/'+c.id===path);
+  if(x&&method==='post'){if(params.status){x.status=params.status;x.effective_status=params.status}if(params.daily_budget)x.daily_budget=params.daily_budget}
+  res({success:true});
+ },250));
+}
+function startDemo(){St.demo=true;$('#demoBar').style.display='block';if(!targets.d1){targets={d1:45000,d2:180000,d3:45000,d4:60000,d5:50000}}afterLogin()}
+
+/* ---------- khởi động ---------- */
+function show(id){for(const s of ['sSetup','sLogin','sMain'])$('#'+s).hidden=s!==id;
+ const m=id==='sMain';$('#acct').hidden=!m;$('#dp').hidden=!m;$('#refresh').hidden=!m;$('#logout').hidden=!m;
+ $('#logout').textContent=St.demo?'Thoát xem thử':'Thoát';}
+function start(){
+ if(location.protocol==='file:'){show(cfg.appId?'sLogin':'sSetup');showErr('#loginErr','Facebook chỉ cho đăng nhập khi app được mở bằng địa chỉ https (ví dụ trên GitHub Pages). Mở file trực tiếp trên máy thì chỉ xem thử được.');return}
+ if(!cfg.appId){show('sSetup');return}
+ show('sLogin');loadSDK();
+}
+start();
+}
+</script>
+</body>
+</html>
