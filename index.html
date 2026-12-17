@@ -114,6 +114,7 @@ ol.steps{text-align:left;padding-left:22px}ol.steps li{margin-bottom:8px}
  </select>
  <button class="sm" id="refresh" hidden>Tải lại</button>
  <button class="sm" id="addAcct" hidden>+ Thêm tài khoản quảng cáo</button>
+ <button class="sm ghost" id="longTok" hidden>Giữ đăng nhập lâu</button>
  <button class="sm ghost" id="logout" hidden>Thoát</button>
 </header>
 
@@ -139,7 +140,7 @@ ol.steps{text-align:left;padding-left:22px}ol.steps li{margin-bottom:8px}
    <p class="muted" style="margin:12px auto 24px;max-width:46ch">Đăng nhập một lần để xem tất cả chiến dịch, biết camp nào đang lỗ, và bật/tắt hay đổi ngân sách ngay tại đây.</p>
    <button class="fbbtn" id="loginBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12z"/></svg>Đăng nhập bằng Facebook</button>
    <p class="muted" style="margin-top:18px;font-size:14px">App chỉ chạy trên trình duyệt của bạn, không có máy chủ riêng, không lưu mật khẩu. Facebook sẽ hỏi bạn cho phép xem và quản lý quảng cáo.</p>
-   <div class="row" style="justify-content:center;margin-top:12px"><button class="ghost sm" data-demo>Xem thử với số liệu mẫu</button><button class="ghost sm" id="resetCfg">Đổi App ID</button></div>
+   <div class="row" style="justify-content:center;margin-top:12px"><button class="ghost sm" data-demo>Xem thử với số liệu mẫu</button><button class="ghost sm" id="resetCfg">Đổi App ID</button><button class="ghost sm" id="useTok">Dùng token dài hạn</button></div>
    <div id="loginErr"></div>
   </div>
  </section>
@@ -284,8 +285,9 @@ function init(){
 /* nhớ phiên đăng nhập: Safari trên iPhone chặn cookie của Facebook nên mỗi lần mở lại trang sẽ bị đăng xuất */
 function saveTok(r){const a=r&&r.authResponse;if(a&&a.accessToken){St.tok=a.accessToken;SS('tok',{v:a.accessToken,exp:Date.now()+((+a.expiresIn||3600)*1000)})}}
 function onStatus(r){
- if(r&&r.status==='connected'){saveTok(r);afterLogin();return}
  const t=LS('tok',null);
+ if(t&&t.v&&t.long&&t.exp>Date.now()){St.tok=t.v;afterLogin();const d=Math.round((t.exp-Date.now())/864e5);if(d<=5)setTimeout(()=>toast('Token dài hạn còn '+d+' ngày nữa hết hạn. Hãy tạo token mới.'),1500);return}
+ if(r&&r.status==='connected'){saveTok(r);afterLogin();return}
  if(t&&t.v&&t.exp>Date.now()){St.tok=t.v;afterLogin()}
  else{SS('tok',null);St.tok='';show('sLogin')}
 }
@@ -330,6 +332,25 @@ $('#acct').addEventListener('change',e=>{St.act=e.target.value;SS('act',St.act);
 $('#dp').value=St.dp;
 $('#dp').addEventListener('change',e=>{St.dp=e.target.value;SS('dp',St.dp);loadCamps()});
 $('#refresh').addEventListener('click',()=>loadCamps());
+/* token dài hạn (60 ngày hoặc không hết hạn): dán 1 lần, app nhớ, không phải đăng nhập lại mỗi 1–2 tiếng */
+async function askLongTok(){
+ const v=(prompt('Dán token Facebook dài hạn vào đây.\n(Token 60 ngày đã bấm "Extend" ở Access Token Debugger, hoặc token System User không hết hạn. Token chỉ lưu trên máy này.)')||'').trim();
+ if(!v)return;
+ const G='https://graph.facebook.com/'+API;
+ try{
+  const me=await fetch(G+'/me?fields=name&access_token='+encodeURIComponent(v)).then(x=>x.json());
+  if(!me||me.error)throw new Error(me&&me.error&&me.error.message||'Token không hợp lệ');
+  let exp=Date.now()+60*864e5,never=false;
+  try{const d=(await fetch(G+'/debug_token?input_token='+encodeURIComponent(v)+'&access_token='+encodeURIComponent(v)).then(x=>x.json())).data;
+   if(d&&d.is_valid){if(d.expires_at)exp=d.expires_at*1000;else{never=true;exp=Date.now()+3650*864e5}}}catch(e){}
+  if(exp-Date.now()<3*36e5){toast('Đây là token ngắn hạn (hết hạn trong vài giờ). Hãy bấm "Extend Access Token" rồi dán token mới.');return}
+  SS('tok',{v,exp,long:true});St.tok=v;
+  toast(never?'Đã lưu token không hết hạn':'Đã lưu token, dùng được khoảng '+Math.round((exp-Date.now())/864e5)+' ngày');
+  afterLogin();
+ }catch(e){toast('Không dùng được token này: '+e.message)}
+}
+$('#useTok').addEventListener('click',askLongTok);
+$('#longTok').addEventListener('click',askLongTok);
 $('#addAcct').addEventListener('click',()=>{
  if(St.demo){toast('Đang xem thử. Hãy đăng nhập thật để thêm tài khoản.');return}
  if(!window.FB){toast('Đang tải công cụ của Facebook, thử lại sau vài giây');return}
@@ -589,7 +610,7 @@ function startDemo(){St.demo=true;$('#demoBar').style.display='block';if(!target
 
 /* ---------- khởi động ---------- */
 function show(id){for(const s of ['sSetup','sLogin','sMain'])$('#'+s).hidden=s!==id;
- const m=id==='sMain';$('#acct').hidden=!m;$('#dp').hidden=!m;$('#refresh').hidden=!m;$('#addAcct').hidden=!m;$('#logout').hidden=!m;
+ const m=id==='sMain';$('#acct').hidden=!m;$('#dp').hidden=!m;$('#refresh').hidden=!m;$('#addAcct').hidden=!m;$('#logout').hidden=!m;$('#longTok').hidden=!m||St.demo||!!(LS('tok',null)||{}).long;
  $('#logout').textContent=St.demo?'Thoát xem thử':'Thoát';}
 function start(){
  if(location.protocol==='file:'){show(cfg.appId?'sLogin':'sSetup');showErr('#loginErr','Facebook chỉ cho đăng nhập khi app được mở bằng địa chỉ https (ví dụ trên GitHub Pages). Mở file trực tiếp trên máy thì chỉ xem thử được.');return}
