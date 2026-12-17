@@ -3,7 +3,7 @@
   "accounts": "all",
   "_ghi_chu_accounts": "'all' = kiểm tra mọi tài khoản quảng cáo đang hoạt động. Hoặc ghi danh sách ID, ví dụ [\"1884048968823388\"].",
   "nameFilter": {
-    "include": [],
+    "include": [Hm.Cường ,hòa],
     "exclude": []
   },
   "_ghi_chu_nameFilter": "include: chỉ kiểm tra camp có tên chứa 1 trong các chữ này (để trống = tất cả). exclude: bỏ qua camp có tên chứa các chữ này. Không phân biệt hoa thường, có dấu hay không dấu. Ví dụ: \"include\": [\"Hm\", \"Nấm\"], \"exclude\": [\"test\"]",
