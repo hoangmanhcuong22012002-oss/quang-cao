@@ -18,16 +18,23 @@ const saveState = () => fs.writeFileSync(STATE_FILE, JSON.stringify(state));
 const money = v => new Intl.NumberFormat('vi-VN').format(Math.round(v)) + 'đ';
 const dec = (v, d = 1) => v.toLocaleString('vi-VN', { maximumFractionDigits: d });
 
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// gửi thông báo; ntfy báo quá tải (429) thì đợi rồi gửi lại. Trả về true nếu gửi được.
 async function push(title, message, priority = 4, tags = []) {
-  if (!NTFY_TOPIC) { console.log('Thiếu NTFY_TOPIC, không gửi được thông báo'); return; }
-  const r = await fetch('https://ntfy.sh/', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ topic: NTFY_TOPIC, title, message, priority, tags,
-      click: 'https://hoangmanhcuong22012002-oss.github.io/quang-cao/' })
-  });
-  if (!r.ok) console.log('Gửi ntfy lỗi', r.status);
+  if (!NTFY_TOPIC) { console.log('Thiếu NTFY_TOPIC, không gửi được thông báo'); return false; }
+  for (let i = 0; i < 5; i++) {
+    const r = await fetch('https://ntfy.sh/', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topic: NTFY_TOPIC, title, message, priority, tags,
+        click: 'https://hoangmanhcuong22012002-oss.github.io/quang-cao/' })
+    }).catch(() => null);
+    if (r && r.ok) { await sleep(1500); return true; }
+    console.log('Gửi ntfy lỗi', r ? r.status : 'mạng', '- thử lại');
+    await sleep(r && r.status === 429 ? 15000 : 3000);
+  }
+  return false;
 }
-async function pushOnce(key, ...a) { if (state[key]) return; state[key] = DAY; await push(...a); }
+async function pushOnce(key, ...a) { if (state[key]) return; if (await push(...a)) state[key] = DAY; }
 
 class FbError extends Error { constructor(e) { super(e.message); this.code = e.code; } }
 async function fb(url, opts) {
@@ -83,7 +90,7 @@ function hits(list) {
       if (r.metric === 'nomess' && (c.goal !== 'msg' || c.msgs > 0)) continue;
       if (r.metric === 'waste' && c.goal === 'msg' && RS.some(x => x.id === 'nomess' && x.on)) continue;
       if (!(r.op === 'gt' ? v > r.value : v < r.value)) continue;
-      out.push({ c, r, why: reason(c, r, v) });
+      out.push({ c, r, why: reason(c, r, v), short: r.metric === 'ctr' ? `CTR ${dec(v, 2)}% (dưới ${dec(r.value, 2)}%)` : reason(c, r, v) });
     }
   }
   return out.sort((a, b) => (a.r.action === 'pause' ? 0 : 1) - (b.r.action === 'pause' ? 0 : 1));
@@ -116,6 +123,7 @@ async function main() {
   if (!acts.length) throw new Error('Không tìm thấy tài khoản quảng cáo nào đang hoạt động');
   const multi = acts.length > 1;
   let checked = 0, paused = 0, notes = 0, failed = 0;
+  const noteList = [];   // gom các camp cần xem lại để gửi 1 thông báo tổng
   for (const { id: act, name: accName } of acts) {
    try {
     const fields = `id,name,status,effective_status,objective,adsets.limit(10){destination_type},insights.date_preset(${CFG.datePreset || 'today'}){spend,impressions,reach,inline_link_clicks,actions}`;
@@ -129,10 +137,9 @@ async function main() {
     for (const h of hits(camps)) {
       if (done.has(h.c.id)) continue;
       if (h.r.action === 'note') {
-        const key = 'note:' + h.c.id + ':' + h.r.id;
+        const key = 'n2:' + h.c.id + ':' + h.r.id;
         if (state[key]) continue;
-        state[key] = DAY; notes++;
-        await push('Camp cần xem lại', `${tag}${h.c.name}\n${h.why}`, 3, ['eyes']);
+        noteList.push({ key, line: `• ${tag}${h.c.name}: ${h.short}` });
         continue;
       }
       done.add(h.c.id);
@@ -151,6 +158,13 @@ async function main() {
     failed++;
     await pushOnce('err:acc:' + act, 'Không kiểm tra được 1 tài khoản', `${accName || act}: ${String(e.message).slice(0, 200)}`, 3, ['warning']);
    }
+  }
+  if (noteList.length) {
+    let msg = '', used = [];
+    for (const n of noteList) { if ((msg + n.line).length > 3500) break; msg += (msg ? '\n' : '') + n.line; used.push(n); }
+    const more = noteList.length - used.length;
+    if (more) msg += `\n… và ${more} camp khác (sẽ báo ở lần sau)`;
+    if (await push(`${noteList.length} camp cần xem lại${DRY ? ' [chạy thử]' : ''}`, msg, 3, ['eyes'])) { if (!DRY) used.forEach(n => state[n.key] = DAY); notes = used.length; }
   }
   console.log(`Đã kiểm tra ${acts.length} tài khoản, ${checked} camp, tắt ${paused}, nhắc ${notes}, lỗi ${failed}${DRY ? ' (chạy thử)' : ''}`);
 }
