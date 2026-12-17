@@ -237,7 +237,7 @@ const calc=c=>({cpr:c.results>0?c.spend/c.results:null,waste:c.results>0?0:c.spe
 
 /* ---------- trạng thái ---------- */
 let cfg=LS('cfg',{});
-const St={me:'',accts:[],act:LS('act',''),dp:LS('dp','last_7d'),camps:[],demo:false,busy:false};
+const St={me:'',accts:[],act:LS('act',''),dp:LS('dp','last_7d'),camps:[],sets:[],demo:false,busy:false};
 let targets=LS('targets',{});
 let snooze=LS('snooze',{});
 let FL=LS('filter',{q:'',st:'all',goal:'',sort:'bad'});
@@ -319,6 +319,14 @@ async function loadCamps(){
   while(r.paging&&r.paging.next&&rows.length<1000&&!St.demo){r=await api(r.paging.next.replace(/^https:\/\/graph\.facebook\.com\/v[\d.]+/,''));rows=rows.concat(r.data||[])}
   /* camp đang bật + camp đã tắt nhưng có chi tiền trong khoảng ngày đang xem (để tổng chi khớp Ads Manager) */
   St.camps=rows.filter(x=>!['DELETED','ARCHIVED'].includes(x.effective_status)).map(toCamp).filter(c=>c.on||c.spend>0);
+  /* quy tắc được áp dụng cho từng NHÓM QUẢNG CÁO đang chạy, không phải cả chiến dịch */
+  St.sets=[];
+  try{
+   let q=await api(`/act_${St.act}/adsets`,'get',{fields:`id,name,status,effective_status,destination_type,daily_budget,lifetime_budget,campaign{id,name,objective,status},insights.date_preset(${St.dp}){spend,impressions,reach,inline_link_clicks,actions,action_values}`,effective_status:JSON.stringify(['ACTIVE']),limit:200});
+   let sr=q.data||[];
+   while(q.paging&&q.paging.next&&sr.length<2000&&!St.demo){q=await api(q.paging.next.replace(/^https:\/\/graph\.facebook\.com\/v[\d.]+/,''));sr=sr.concat(q.data||[])}
+   St.sets=sr.filter(x=>x.status==='ACTIVE'&&(!x.campaign||x.campaign.status==='ACTIVE')).map(x=>({...toCamp({...x,name:((x.campaign&&x.campaign.name)||'')+' › '+x.name,objective:x.campaign&&x.campaign.objective,adsets:{data:[{destination_type:x.destination_type}]}}),set:true,cid:x.campaign&&x.campaign.id}));
+  }catch(e){showErr('#mainErr','Không tải được nhóm quảng cáo: '+fbErr(e))}
  }catch(e){showErr('#mainErr',fbErr(e))}
  setBusy(false);render();autoCheck();
 }
@@ -379,12 +387,12 @@ function ask(t,b,yes='Đồng ý',danger=false,later=false){
   $('#dlgYes').onclick=()=>done(true);$('#dlgNo').onclick=()=>done(false);$('#dlgLater').onclick=()=>done('later');d.oncancel=()=>res(false);d.showModal()});
 }
 async function setStatus(c,on,why,auto){
- const ok=await ask(on?'Bật lại camp?':'Tắt camp?',`"${c.name}" sẽ ${on?'được bật lại và bắt đầu tiêu tiền':'dừng chạy ngay, không tiêu thêm tiền'} trên Facebook.`+(why?'\n\nLý do: '+why:''),on?'Bật camp':'Tắt camp',!on,!!auto);if(ok==='later')return 'later';if(!ok)return false;
+ const ok=await ask((on?'Bật lại ':'Tắt ')+(c.set?'nhóm quảng cáo':'camp')+'?',`"${c.name}" sẽ ${on?'được bật lại và bắt đầu tiêu tiền':'dừng chạy ngay, không tiêu thêm tiền'} trên Facebook.`+(why?'\n\nLý do: '+why:''),(on?'Bật ':'Tắt ')+(c.set?'nhóm':'camp'),!on,!!auto);if(ok==='later')return 'later';if(!ok)return false;
  try{await api('/'+c.id,'post',{status:on?'ACTIVE':'PAUSED'});toast(on?'Đã bật camp trên Facebook':'Đã tắt camp trên Facebook');await loadCamps();return true}
  catch(e){toast(fbErr(e));return false}
 }
 async function setBudget(c,f,why){
- if(c.budget==null){toast(c.life?'Camp này dùng ngân sách trọn đời, hãy chỉnh trong Ads Manager.':'Ngân sách của camp này nằm ở từng nhóm quảng cáo, hãy chỉnh trong Ads Manager.');return false}
+ if(c.budget==null){toast(c.set&&!c.life?'Nhóm này dùng ngân sách của chiến dịch (CBO), hãy chỉnh ở chiến dịch trong Ads Manager.':c.life?'Camp này dùng ngân sách trọn đời, hãy chỉnh trong Ads Manager.':'Ngân sách của camp này nằm ở từng nhóm quảng cáo, hãy chỉnh trong Ads Manager.');return false}
  const step=off(CUR)===1?1000:1;
  const nb=Math.max(step,Math.round(c.budget*f/step)*step);
  if(!await ask(f>1?'Tăng ngân sách?':'Giảm ngân sách?',`"${c.name}": từ ${money(c.budget)} lên ${money(nb)} mỗi ngày.`.replace(' lên ',f>1?' lên ':' xuống ')+(why?'\n\nLý do: '+why:''),'Đồng ý'))return false;
@@ -443,6 +451,7 @@ function reason(c,r,v,m){
  if(r.metric==='roas')return `Mỗi 1 đồng quảng cáo đang thu về ${dec(v,1)} đồng, cao hơn mức ${dec(r.value,1)} lần của bạn. Camp đang có lãi nên tăng ngân sách để bán thêm.`+few;
  return `${METRICS[r.metric].n}: ${fmtM(r.metric,v)} (mức của bạn: ${fmtM(r.metric,r.value)}).`;
 }
+const setsOf=list=>{const ids=new Set(list.map(c=>c.id));return St.sets.filter(s=>ids.has(s.cid))};
 function hits(list){
  const out=[];
  for(const c of list){if(!c.on||c.goal==='aware')continue;const m=calc(c);
@@ -464,14 +473,14 @@ const LATER={};
 function autoCheck(){
  if(St.demo)return;
  const now=Date.now();
- for(const h of hits(filtered())){
+ for(const h of hits(setsOf(filtered()))){
   const act=h.r.action;if(act!=='pause'&&act!=='note')continue;
   const key=h.c.id+':'+h.r.id;
   if(ALERTED.has(key)||(LATER[key]&&LATER[key]>now))continue;
   ALERTED.add(key);
   if(act==='note'){notify('Camp cần xem lại',h.c.name+': '+h.why);continue}
   notify('Cần bạn xác nhận tắt camp',h.c.name+': '+h.why);
-  alertQ=alertQ.then(async()=>{const c=St.camps.find(x=>x.id===h.c.id);if(!c||!c.on)return;
+  alertQ=alertQ.then(async()=>{const c=[...St.sets,...St.camps].find(x=>x.id===h.c.id);if(!c||!c.on)return;
    const r=await setStatus(c,false,h.why,true);
    if(r==='later'){ALERTED.delete(key);LATER[key]=Date.now()+30*60*1000}}).catch(()=>{});
  }
@@ -523,8 +532,8 @@ function render(){drawDp();
  $('#sumRes').textContent=Math.round(res).toLocaleString('vi-VN');
  $('#sumOn').textContent=on.length+' / '+cs.length+' camp';
  $('#sumRoas').textContent=rev?dec(rev/spend,1)+' lần':'–';const buyAll=cs.reduce((a,c)=>a+c.buy,0);$('#sumAov').textContent=buyAll>0&&rev>0?short(rev/buyAll):'–';
- const H=hits(cs);$('#todo')._h=H;
- $('#todo').innerHTML=H.length?`<ul>${H.map((h,i)=>{const act=h.r.action,lbl=act==='note'?'Xem lại':act==='pause'?'Tắt camp':(act==='up'?'Tăng':'Giảm')+' ngân sách '+h.r.pct+'%';
+ const H=hits(setsOf(cs));$('#todo')._h=H;
+ $('#todo').innerHTML=H.length?`<ul>${H.map((h,i)=>{const act=h.r.action,lbl=act==='note'?'Xem lại':act==='pause'?(h.c.set?'Tắt nhóm':'Tắt camp'):(act==='up'?'Tăng':'Giảm')+' ngân sách '+h.r.pct+'%';
   return `<li class="k-${act}"><b>${esc(lbl)}: ${esc(h.c.name)}</b><p class="why"><b>Lý do:</b> ${esc(h.why)}</p><div class="row">${act==='note'?'':`<button class="sm ${act==='pause'?'bad':act==='up'?'grn':'pri'}" data-do="${i}">${esc(lbl)} ngay</button>`}<button class="sm ghost" data-snz="${i}">Để mai xem</button></div></li>`}).join('')}</ul>`
   :`<p class="muted" style="margin-top:12px">${cs.length?'Không có việc gì gấp. Các camp '+(narrowed?'đã lọc ':'')+'đang nằm trong quy tắc của bạn.':all.length?'Không có camp nào trong bộ lọc.':'Chưa có chiến dịch nào trong tài khoản này.'}</p>`;
  // bộ lọc
@@ -601,6 +610,7 @@ function demoApi(path,method,params){
   if(path==='/me')return res({name:'Chủ shop (mẫu)'});
   if(path==='/me/adaccounts')return res({data:[{name:'Shop mẫu',account_id:'000000',currency:'VND',account_status:1}]});
   if(/campaigns$/.test(path))return res({data:JSON.parse(JSON.stringify(DEMO))});
+  if(/^\/act_[^/]+\/adsets$/.test(path))return res({data:JSON.parse(JSON.stringify(DEMO)).map(c=>({...c,name:'Nhóm 1',destination_type:(c.adsets&&c.adsets.data&&c.adsets.data[0]||{}).destination_type,campaign:{id:c.id,name:c.name,objective:c.objective,status:c.status}}))});
   const x=DEMO.find(c=>'/'+c.id===path);
   if(x&&method==='post'){if(params.status){x.status=params.status;x.effective_status=params.status}if(params.daily_budget)x.daily_budget=params.daily_budget}
   res({success:true});
