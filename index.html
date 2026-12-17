@@ -259,6 +259,7 @@ const groupOf=c=>String(c&&c.name||'').normalize('NFC').toLowerCase().includes('
 /* ---------- Facebook ---------- */
 function api(path,method='get',params={}){
  if(St.demo)return demoApi(path,method,params);
+ if(St.tok&&!/access_token=/.test(path))params={...params,access_token:St.tok};
  return new Promise((res,rej)=>FB.api(path,method,params,r=>{if(!r||r.error)rej(r&&r.error||{message:'Không có phản hồi'});else res(r)}));
 }
 function fbErr(e){
@@ -280,14 +281,18 @@ function init(){
  FB.init({appId:cfg.appId,cookie:true,xfbml:false,version:API});
  FB.getLoginStatus(onStatus);
 }
+/* nhớ phiên đăng nhập: Safari trên iPhone chặn cookie của Facebook nên mỗi lần mở lại trang sẽ bị đăng xuất */
+function saveTok(r){const a=r&&r.authResponse;if(a&&a.accessToken){St.tok=a.accessToken;SS('tok',{v:a.accessToken,exp:Date.now()+((+a.expiresIn||3600)*1000)})}}
 function onStatus(r){
- if(r&&r.status==='connected')afterLogin();
- else{show('sLogin')}
+ if(r&&r.status==='connected'){saveTok(r);afterLogin();return}
+ const t=LS('tok',null);
+ if(t&&t.v&&t.exp>Date.now()){St.tok=t.v;afterLogin()}
+ else{SS('tok',null);St.tok='';show('sLogin')}
 }
 $('#loginBtn').addEventListener('click',()=>{
  if(!window.FB){toast('Đang tải công cụ của Facebook, thử lại sau vài giây');return}
  showErr('#loginErr','');
- FB.login(r=>{if(r&&r.status==='connected')afterLogin();else showErr('#loginErr','Bạn chưa đăng nhập xong. Bấm lại nút và cho phép đầy đủ quyền.')},
+ FB.login(r=>{if(r&&r.status==='connected'){saveTok(r);afterLogin()}else showErr('#loginErr','Bạn chưa đăng nhập xong. Bấm lại nút và cho phép đầy đủ quyền.')},
   cfg.cfgId?{config_id:cfg.cfgId}:{scope:SCOPES,return_scopes:true});
 });
 async function afterLogin(){
@@ -300,7 +305,7 @@ async function afterLogin(){
   if(!St.accts.some(a=>a.account_id===St.act))St.act=St.accts[0].account_id;
   St.accts.sort((a,b)=>String(a.name).localeCompare(String(b.name),'vi'));
   drawAcctSel();await loadCamps();
- }catch(e){showErr('#mainErr',fbErr(e))}
+ }catch(e){if(St.tok&&(e.code===190||e.code===102)){SS('tok',null);St.tok='';show('sLogin');showErr('#loginErr','Phiên đăng nhập đã hết hạn, hãy đăng nhập lại.');setBusy(false);return}showErr('#mainErr',fbErr(e))}
  setBusy(false);
 }
 async function loadCamps(){
@@ -335,7 +340,8 @@ $('#addAcct').addEventListener('click',()=>{
 });
 $('#logout').addEventListener('click',()=>{
  if(St.demo){St.demo=false;$('#demoBar').style.display='none';start();return}
- if(window.FB)FB.logout(()=>{St.camps=[];show('sLogin')});else show('sLogin');
+ SS('tok',null);St.tok='';St.camps=[];show('sLogin');
+ if(window.FB){try{FB.getLoginStatus(r=>{if(r&&r.status==='connected')FB.logout(()=>{})})}catch(e){}}
 });
 $('#resetCfg').addEventListener('click',()=>{$('#appId').value=cfg.appId||'';$('#cfgId').value=cfg.cfgId||'';show('sSetup')});
 $('#setupForm').addEventListener('submit',e=>{e.preventDefault();
