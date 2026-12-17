@@ -1,0 +1,18 @@
+{
+  "_ghi_chu": "Quy tắc máy chủ dùng để tự kiểm tra camp. Sửa số ở đây khi bạn đổi quy tắc trong app. value là số tiền (VND) hoặc % (ctr). Máy chủ chỉ làm 2 việc: 'pause' = tự tắt camp, 'note' = chỉ báo. Quy tắc tăng/giảm ngân sách bị bỏ qua.",
+  "datePreset": "today",
+  "rulesets": {
+    "nam": [
+      {"id":"nomess","on":true,"metric":"nomess","op":"gt","value":70000,"action":"pause"},
+      {"id":"waste","on":true,"metric":"waste","op":"gt","value":200000,"action":"pause"},
+      {"id":"exp","on":true,"metric":"cpr","op":"gt","value":100000,"action":"pause"},
+      {"id":"ctr","on":true,"metric":"ctr","op":"lt","value":0.8,"action":"note"}
+    ],
+    "dl": [
+      {"id":"nomess","on":true,"metric":"nomess","op":"gt","value":40000,"action":"pause"},
+      {"id":"waste","on":true,"metric":"waste","op":"gt","value":200000,"action":"pause"},
+      {"id":"exp","on":true,"metric":"cpr","op":"gt","value":100000,"action":"pause"},
+      {"id":"ctr","on":true,"metric":"ctr","op":"lt","value":0.8,"action":"note"}
+    ]
+  }
+}
