@@ -116,6 +116,16 @@ ol.steps{text-align:left;padding-left:22px}ol.steps li{margin-bottom:8px}
 .cwhy b,.todo .why b{color:inherit}
 .rgh{font-size:17px;margin:18px 0 4px;padding-top:12px;border-top:1px solid var(--line)}
 [hidden]{display:none!important}
+/* hình nền Thần Tài: cố định phía sau, các thẻ trắng nổi lên trên để dễ đọc */
+body{background:#c81e1e}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:url("1797493878376_image.png") center top/cover no-repeat}
+.top{background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.tabs{background:rgba(255,255,255,.95);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.sumline,.sub{background:rgba(255,255,255,.9);border-radius:12px;padding:8px 12px;margin-left:0;margin-right:0}
+.sub{margin-top:8px}
+.hd h2{background:rgba(255,255,255,.92);border-radius:12px;padding:6px 12px}
+.stats div,.todo li,.empty,.panel{box-shadow:0 4px 14px rgba(120,10,10,.18)}
+.center{background:rgba(255,255,255,.94);border-radius:20px;padding:24px}
 .pick summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .picklist{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px;margin-top:10px;max-height:340px;overflow:auto}
 .picklist label{display:flex;gap:10px;align-items:center;font-weight:400;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0;cursor:pointer;min-height:44px}
