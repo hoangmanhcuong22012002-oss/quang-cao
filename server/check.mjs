@@ -89,17 +89,41 @@ function hits(list) {
   return out.sort((a, b) => (a.r.action === 'pause' ? 0 : 1) - (b.r.action === 'pause' ? 0 : 1));
 }
 
+// ---- lọc theo tên camp (không phân biệt hoa thường, có dấu hay không) ----
+const plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+const NF = CFG.nameFilter || {};
+const INC = (NF.include || []).map(plain).filter(Boolean), EXC = (NF.exclude || []).map(plain).filter(Boolean);
+const nameOk = n => { const p = plain(n); return (!INC.length || INC.some(k => p.includes(k))) && !EXC.some(k => p.includes(k)); };
+
+// ---- danh sách tài khoản quảng cáo cần kiểm tra ----
+async function accounts() {
+  const want = CFG.accounts;
+  if (Array.isArray(want) && want.length) return want.map(id => ({ id: String(id).replace(/^act_/, ''), name: '' }));
+  if (want === 'all') {
+    let url = `${API}/me/adaccounts?` + new URLSearchParams({ fields: 'name,account_id,account_status', limit: '200', access_token: FB_TOKEN });
+    let rows = [];
+    while (url && rows.length < 500) { const j = await fb(url); rows = rows.concat(j.data || []); url = j.paging && j.paging.next; }
+    const active = rows.filter(a => a.account_status === 1).map(a => ({ id: a.account_id, name: a.name || a.account_id }));
+    if (active.length) return active;
+  }
+  return String(FB_ACCOUNT || '').split(',').map(s => s.trim().replace(/^act_/, '')).filter(Boolean).map(id => ({ id, name: '' }));
+}
+
 async function main() {
-  if (!FB_TOKEN || !FB_ACCOUNT) throw new Error('Thiếu secret FB_TOKEN hoặc FB_ACCOUNT');
+  if (!FB_TOKEN) throw new Error('Thiếu secret FB_TOKEN');
   if (DRY) await push('Thử thông báo', 'Trợ lý quảng cáo đã kết nối được với điện thoại của bạn.', 3, ['white_check_mark']);
-  const acts = FB_ACCOUNT.split(',').map(s => s.trim().replace(/^act_/, '')).filter(Boolean);
-  let checked = 0, paused = 0, notes = 0;
-  for (const act of acts) {
+  const acts = await accounts();
+  if (!acts.length) throw new Error('Không tìm thấy tài khoản quảng cáo nào đang hoạt động');
+  const multi = acts.length > 1;
+  let checked = 0, paused = 0, notes = 0, failed = 0;
+  for (const { id: act, name: accName } of acts) {
+   try {
     const fields = `id,name,status,effective_status,objective,adsets.limit(10){destination_type},insights.date_preset(${CFG.datePreset || 'today'}){spend,impressions,reach,inline_link_clicks,actions}`;
     let url = `${API}/act_${act}/campaigns?` + new URLSearchParams({ fields, limit: '200', access_token: FB_TOKEN });
     let rows = [];
     while (url && rows.length < 1000) { const j = await fb(url); rows = rows.concat(j.data || []); url = j.paging && j.paging.next; }
-    const camps = rows.filter(x => x.status === 'ACTIVE' && !['DELETED', 'ARCHIVED'].includes(x.effective_status)).map(toCamp);
+    const camps = rows.filter(x => x.status === 'ACTIVE' && !['DELETED', 'ARCHIVED'].includes(x.effective_status) && nameOk(x.name)).map(toCamp);
+    const tag = multi && accName ? `[${accName}] ` : '';
     checked += camps.length;
     const done = new Set();
     for (const h of hits(camps)) {
@@ -108,21 +132,27 @@ async function main() {
         const key = 'note:' + h.c.id + ':' + h.r.id;
         if (state[key]) continue;
         state[key] = DAY; notes++;
-        await push('Camp cần xem lại', `${h.c.name}\n${h.why}`, 3, ['eyes']);
+        await push('Camp cần xem lại', `${tag}${h.c.name}\n${h.why}`, 3, ['eyes']);
         continue;
       }
       done.add(h.c.id);
-      if (DRY) { await push('[Chạy thử] Sẽ tắt camp', `${h.c.name}\n${h.why}`, 4, ['test_tube']); continue; }
+      if (DRY) { await push('[Chạy thử] Sẽ tắt camp', `${tag}${h.c.name}\n${h.why}`, 4, ['test_tube']); continue; }
       try {
         await fb(`${API}/${h.c.id}`, { method: 'POST', body: new URLSearchParams({ status: 'PAUSED', access_token: FB_TOKEN }) });
         paused++;
-        await push('Đã tự tắt camp', `${h.c.name}\n${h.why}`, 5, ['stop_sign']);
+        await push('Đã tự tắt camp', `${tag}${h.c.name}\n${h.why}`, 5, ['stop_sign']);
       } catch (e) {
-        await push('Không tắt được camp', `${h.c.name}\n${h.why}\nFacebook báo lỗi: ${e.message}`, 5, ['warning']);
+        await push('Không tắt được camp', `${tag}${h.c.name}\n${h.why}\nFacebook báo lỗi: ${e.message}`, 5, ['warning']);
       }
     }
+   } catch (e) {
+    // lỗi token thì dừng hẳn; lỗi riêng 1 tài khoản thì báo rồi kiểm tra tiếp tài khoản khác
+    if (e.code === 190 || e.code === 102 || acts.length === 1) throw e;
+    failed++;
+    await pushOnce('err:acc:' + act, 'Không kiểm tra được 1 tài khoản', `${accName || act}: ${String(e.message).slice(0, 200)}`, 3, ['warning']);
+   }
   }
-  console.log(`Đã kiểm tra ${checked} camp, tắt ${paused}, nhắc ${notes}${DRY ? ' (chạy thử)' : ''}`);
+  console.log(`Đã kiểm tra ${acts.length} tài khoản, ${checked} camp, tắt ${paused}, nhắc ${notes}, lỗi ${failed}${DRY ? ' (chạy thử)' : ''}`);
 }
 
 try { await main(); }
