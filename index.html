@@ -310,7 +310,8 @@ async function loadCamps(){
   let r=await api(`/act_${St.act}/campaigns`,'get',{fields:`id,name,status,effective_status,objective,daily_budget,lifetime_budget,adsets.limit(10){destination_type},insights.date_preset(${St.dp}){spend,impressions,reach,inline_link_clicks,actions,action_values}`,limit:200});
   let rows=r.data||[];
   while(r.paging&&r.paging.next&&rows.length<1000&&!St.demo){r=await api(r.paging.next.replace(/^https:\/\/graph\.facebook\.com\/v[\d.]+/,''));rows=rows.concat(r.data||[])}
-  St.camps=rows.filter(x=>x.status==='ACTIVE'&&!['DELETED','ARCHIVED'].includes(x.effective_status)).map(toCamp);
+  /* camp đang bật + camp đã tắt nhưng có chi tiền trong khoảng ngày đang xem (để tổng chi khớp Ads Manager) */
+  St.camps=rows.filter(x=>!['DELETED','ARCHIVED'].includes(x.effective_status)).map(toCamp).filter(c=>c.on||c.spend>0);
  }catch(e){showErr('#mainErr',fbErr(e))}
  setBusy(false);render();autoCheck();
 }
