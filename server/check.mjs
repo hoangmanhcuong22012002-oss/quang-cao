@@ -1,4 +1,4 @@
-// Tự kiểm tra camp Facebook theo quy tắc, tự tắt camp và gửi thông báo về điện thoại qua ntfy.
+// Tự kiểm tra từng nhóm quảng cáo Facebook theo quy tắc, tự tắt nhóm và gửi thông báo về điện thoại qua ntfy.
 // Chạy bởi GitHub Actions. Cần 3 secret: FB_TOKEN, FB_ACCOUNT, NTFY_TOPIC.
 // Không in tên camp hay token ra log (log của repo công khai ai cũng xem được).
 import fs from 'node:fs';
@@ -126,11 +126,15 @@ async function main() {
   const noteList = [];   // gom các camp cần xem lại để gửi 1 thông báo tổng
   for (const { id: act, name: accName } of acts) {
    try {
-    const fields = `id,name,status,effective_status,objective,adsets.limit(10){destination_type},insights.date_preset(${CFG.datePreset || 'today'}){spend,impressions,reach,inline_link_clicks,actions}`;
-    let url = `${API}/act_${act}/campaigns?` + new URLSearchParams({ fields, limit: '200', access_token: FB_TOKEN });
+    // theo dõi từng NHÓM QUẢNG CÁO (ad set), không phải cả chiến dịch
+    const fields = `id,name,status,effective_status,destination_type,campaign{name,objective,status},insights.date_preset(${CFG.datePreset || 'today'}){spend,impressions,reach,inline_link_clicks,actions}`;
+    let url = `${API}/act_${act}/adsets?` + new URLSearchParams({ fields, limit: '200', effective_status: JSON.stringify(['ACTIVE']), access_token: FB_TOKEN });
     let rows = [];
-    while (url && rows.length < 1000) { const j = await fb(url); rows = rows.concat(j.data || []); url = j.paging && j.paging.next; }
-    const camps = rows.filter(x => x.status === 'ACTIVE' && !['DELETED', 'ARCHIVED'].includes(x.effective_status) && nameOk(x.name)).map(toCamp);
+    while (url && rows.length < 2000) { const j = await fb(url); rows = rows.concat(j.data || []); url = j.paging && j.paging.next; }
+    const camps = rows
+      .filter(x => x.status === 'ACTIVE' && (!x.campaign || x.campaign.status === 'ACTIVE') && !['DELETED', 'ARCHIVED'].includes(x.effective_status))
+      .map(x => toCamp({ ...x, name: `${(x.campaign && x.campaign.name) || ''} › ${x.name}`, objective: x.campaign && x.campaign.objective, adsets: { data: [{ destination_type: x.destination_type }] } }))
+      .filter(c => nameOk(c.name));
     const tag = multi && accName ? `[${accName}] ` : '';
     checked += camps.length;
     const done = new Set();
@@ -143,13 +147,13 @@ async function main() {
         continue;
       }
       done.add(h.c.id);
-      if (DRY) { await push('[Chạy thử] Sẽ tắt camp', `${tag}${h.c.name}\n${h.why}`, 4, ['test_tube']); continue; }
+      if (DRY) { await push('[Chạy thử] Sẽ tắt nhóm QC', `${tag}${h.c.name}\n${h.why}`, 4, ['test_tube']); continue; }
       try {
         await fb(`${API}/${h.c.id}`, { method: 'POST', body: new URLSearchParams({ status: 'PAUSED', access_token: FB_TOKEN }) });
         paused++;
-        await push('Đã tự tắt camp', `${tag}${h.c.name}\n${h.why}`, 5, ['stop_sign']);
+        await push('Đã tự tắt nhóm quảng cáo', `${tag}${h.c.name}\n${h.why}`, 5, ['stop_sign']);
       } catch (e) {
-        await push('Không tắt được camp', `${tag}${h.c.name}\n${h.why}\nFacebook báo lỗi: ${e.message}`, 5, ['warning']);
+        await push('Không tắt được nhóm quảng cáo', `${tag}${h.c.name}\n${h.why}\nFacebook báo lỗi: ${e.message}`, 5, ['warning']);
       }
     }
    } catch (e) {
@@ -163,10 +167,10 @@ async function main() {
     let msg = '', used = [];
     for (const n of noteList) { if ((msg + n.line).length > 3500) break; msg += (msg ? '\n' : '') + n.line; used.push(n); }
     const more = noteList.length - used.length;
-    if (more) msg += `\n… và ${more} camp khác (sẽ báo ở lần sau)`;
-    if (await push(`${noteList.length} camp cần xem lại${DRY ? ' [chạy thử]' : ''}`, msg, 3, ['eyes'])) { if (!DRY) used.forEach(n => state[n.key] = DAY); notes = used.length; }
+    if (more) msg += `\n… và ${more} nhóm khác (sẽ báo ở lần sau)`;
+    if (await push(`${noteList.length} nhóm QC cần xem lại${DRY ? ' [chạy thử]' : ''}`, msg, 3, ['eyes'])) { if (!DRY) used.forEach(n => state[n.key] = DAY); notes = used.length; }
   }
-  console.log(`Đã kiểm tra ${acts.length} tài khoản, ${checked} camp, tắt ${paused}, nhắc ${notes}, lỗi ${failed}${DRY ? ' (chạy thử)' : ''}`);
+  console.log(`Đã kiểm tra ${acts.length} tài khoản, ${checked} nhóm quảng cáo, tắt ${paused}, nhắc ${notes}, lỗi ${failed}${DRY ? ' (chạy thử)' : ''}`);
 }
 
 try { await main(); }
