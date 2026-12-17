@@ -1,12 +1,12 @@
 {
-  "_ghi_chu": "Quy tắc máy chủ dùng để tự kiểm tra camp. Sửa số ở đây khi bạn đổi quy tắc trong app. value là số tiền (VND) hoặc % (ctr). Máy chủ chỉ làm 2 việc: 'pause' = tự tắt camp, 'note' = chỉ báo. Quy tắc tăng/giảm ngân sách bị bỏ qua.",
+  "_ghi_chu": "Quy tắc máy chủ dùng để tự kiểm tra từng NHÓM QUẢNG CÁO. Sửa số ở đây khi bạn đổi quy tắc trong app. value là số tiền (VND) hoặc % (ctr). Máy chủ chỉ làm 2 việc: 'pause' = tự tắt nhóm quảng cáo, 'note' = chỉ báo. Quy tắc tăng/giảm ngân sách bị bỏ qua.",
   "accounts": "all",
   "_ghi_chu_accounts": "'all' = kiểm tra mọi tài khoản quảng cáo đang hoạt động. Hoặc ghi danh sách ID, ví dụ [\"1884048968823388\"].",
   "nameFilter": {
-    "include": [Hm.Cường ,hòa],
+    "include": ["Hm.Cường", "hòa"],
     "exclude": []
   },
-  "_ghi_chu_nameFilter": "include: chỉ kiểm tra camp có tên chứa 1 trong các chữ này (để trống = tất cả). exclude: bỏ qua camp có tên chứa các chữ này. Không phân biệt hoa thường, có dấu hay không dấu. Ví dụ: \"include\": [\"Hm\", \"Nấm\"], \"exclude\": [\"test\"]",
+  "_ghi_chu_nameFilter": "include: chỉ kiểm tra nhóm có tên chiến dịch hoặc tên nhóm chứa 1 trong các chữ này (để trống = tất cả). exclude: bỏ qua nhóm có tên chiến dịch hoặc tên nhóm chứa các chữ này. Không phân biệt hoa thường, có dấu hay không dấu. Ví dụ: \"include\": [\"Hm\", \"Nấm\"], \"exclude\": [\"test\"]",
   "datePreset": "today",
   "rulesets": {
     "nam": [
