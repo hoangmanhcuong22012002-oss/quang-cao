@@ -1,0 +1,44 @@
+name: Tự động kiểm tra camp
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'   # khoảng 10 phút một lần (GitHub có thể chạy trễ vài phút)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Chạy thử: gửi thông báo thử, KHÔNG tắt camp'
+        type: boolean
+        default: true
+
+concurrency:
+  group: kiem-tra-camp
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Lấy trạng thái đã nhắc trong ngày
+        uses: actions/cache/restore@v4
+        with:
+          path: server/.state.json
+          key: state-${{ github.run_id }}
+          restore-keys: state-
+      - name: Kiểm tra camp
+        run: node server/check.mjs
+        env:
+          FB_TOKEN: ${{ secrets.FB_TOKEN }}
+          FB_ACCOUNT: ${{ secrets.FB_ACCOUNT }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+      - name: Lưu trạng thái
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: server/.state.json
+          key: state-${{ github.run_id }}
